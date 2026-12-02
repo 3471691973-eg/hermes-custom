@@ -1,0 +1,33 @@
+--- a/plugins/memory/mem0/__init__.py
++++ b/plugins/memory/mem0/__init__.py
+@@ -41,6 +41,8 @@
+ # The default fits a 512-token embedder (measured: 450 OK, 600 -> HTTP 500 on
+ # bge-small-zh-v1.5:f16); ``sync_max_chars`` in mem0.json raises it for larger windows.
+ _SYNC_MSG_MAX_CHARS = 450
++#: Shorter user turns ("嗯", "改吧") carry no durable fact; skip the extraction call entirely.
++_SYNC_MIN_CHARS = 8
+ #: Relevance floor for OSS recall (see ``OSSBackend.search``): below it a hit is dropped, not injected.
+ _DEFAULT_MIN_SCORE = 0.6
+ #: Memories injected automatically at turn start; the tool can still ask for more explicitly.
+@@ -315,12 +317,17 @@
+         """Send the turn to Mem0 for server-side fact extraction (non-blocking)."""
+         if self._backend is None or self._is_breaker_open():
+             return
++        # Only the user's own words are extraction material. The assistant's side carries system
++        # config, paths and patch details, and mem0 rewrites those into "用户使用…" facts (observed
++        # 2026-11-05: a threshold explanation came back as a stored user preference). Losing the
++        # assistant context costs a little pronoun resolution; keeping it costs a dirty store.
++        content = _truncate_for_sync(user_content, self._sync_max_chars)
++        if len(content.strip()) < _SYNC_MIN_CHARS:
++            return
++
+         def _sync():
+             if self._backend is not None:
+-                messages = [
+-                    {"role": "user", "content": _truncate_for_sync(user_content, self._sync_max_chars)},
+-                    {"role": "assistant", "content": _truncate_for_sync(assistant_content, self._sync_max_chars)},
+-                ]
++                messages = [{"role": "user", "content": content}]
+                 self._try(lambda: self._add(messages, infer=True), logger.warning, "Mem0 sync failed: %s")
+ 
+         with self._sync_lock:

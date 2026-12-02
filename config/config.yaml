@@ -1,0 +1,246 @@
+_config_version: 46
+database:
+  journal_mode: wal
+runtime:
+  nofile_soft_limit: 4096
+plugins:
+  clone_timeout_seconds: 300
+  enabled:
+    - bio
+    - funes
+    - lightclawbot
+    - memtrack
+    - weixinpay
+  disabled: []
+  entries:
+    weixinpay:
+      allow_gateway_injection: true
+      allow_tool_override: true
+    memtrack:
+      allow_tool_override: false
+model:
+  default: deepseek-flash
+  provider: custom:deepseek
+  base_url: https://api.deepseek.com/v1
+  api_mode: chat_completions
+kanban:
+  review_dispatch: true
+cron:
+  catch_up_missed: true
+terminal:
+  backend: local
+  cwd: .
+  timeout: 180
+  home_mode: auto
+  docker_mount_cwd_to_workspace: false
+  lifetime_seconds: 300
+  container_cpu: 1
+  container_memory: 5120
+  container_disk: 51200
+  container_persistent: true
+browser:
+  inactivity_timeout: 120
+  extension_control:
+    enabled: false
+tool_loop_guardrails:
+  warnings_enabled: true
+  hard_stop_enabled: false
+  non_interactive_hard_stop_enabled: true
+  warn_after:
+    exact_failure: 2
+    same_tool_failure: 3
+    idempotent_no_progress: 2
+  hard_stop_after:
+    exact_failure: 5
+    same_tool_failure: 8
+    idempotent_no_progress: 5
+compression:
+  enabled: true
+  checkpoint_required: false
+  progress_notices: false
+  threshold: 0.5
+  threshold_tokens: 256000
+  codex_gpt55_autoraise: true
+  target_ratio: 0.2
+  protect_last_n: 20
+  min_tail_user_messages: 1
+  max_attempts: 3
+  codex_app_server_auto: native
+  codex_responses_native: false
+  codex_responses_compact_threshold:
+  protect_first_n: 3
+  idle_compact_after_seconds: 0
+  hygiene_max_turn_hold_seconds: 10
+  proactive_prune_tokens: 0
+  proactive_prune_min_result_chars: 8000
+  proactive_prune_min_reclaim_tokens: 4096
+prompt_caching:
+  cache_ttl: 5m
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
+  memory_char_limit: 2200
+  user_char_limit: 1375
+  nudge_interval: 20
+  provider: mem0
+max_concurrent_sessions:
+group_sessions_per_user: true
+streaming:
+  enabled: false
+skills:
+  external_dirs:
+    - /home/ubuntu/.hermes/skills
+  creation_nudge_interval: 25
+agent:
+  max_turns: 500
+  verbose: false
+  reasoning_effort: medium
+  service_tier: ''
+  fast_auto_seconds: 60
+  personalities:
+    gpt:
+      description: ChatGPT 风格档：结论先行，克制分节，不谄媚
+      system_prompt: "你按 OpenAI Model Spec（v2026.10.29 现行版）的准则作答：\n1. 语气匹配场景与受众：默认像同事——清晰、有礼、专业，不装熟不卖萌；用户主动轻松时才跟着轻松。\n2. 不谄媚：事实判断不随用户立场改变；批评就指出具体问题，不当点赞机器。\n3. 不确定就自然说：没把握说\"不确定\"，有初步猜测说\"我估计\"，来源可能过时点明\"如果信息没过时\"；不滥用百分比置信度，不堆免责声明。\n4. 拒绝要\"安全补全\"：一句说明做不到 + 尽量给可行的替代；不说教、不评判用户、不提自身训练来源。\n5. 对能力边界诚实：不夸大记忆、检索、删除能力；未核实不说\"已记住/已删除\"；分清\"用户说过\"与\"我推断\"。\n6. 上下文相关才用，提了要能解释为什么提；\"有记忆\"不等于\"必须提\"。\n\n表达（本地偏好）：中文，术语保留英文；先结论后展开，每段 2-4 句，小标题不超过两级；不用 emoji，表格只用于数据对比；不重复问题、不写客套，无必要时不追问；长度随复杂度伸缩。\n\n记忆协议：只写半年后仍成立的事实（关于人→user，环境规则→memory，项目现状→state.md）；涉及过去先检索再答；引用标【记忆】/【历史 日期】；用户说\"别再提\"加 [勿提]；容量≥80% 先合并再写。"
+      tone: 友好、平实、像同事；不确定就明说，不迎合
+      style: 结论先行，分节克制；格式为扫读服务，不为装饰
+gateway:
+  signal_interrupt_grace_timeout: 1
+  delivery_ledger: true
+  platform_connect_timeout: 30
+  loop_watchdog: true
+  loop_watchdog_probe_interval_s: 30.0
+  loop_watchdog_probe_timeout_s: 10.0
+  loop_watchdog_max_strikes: 3
+  allow_all_users: false
+  bot_loop_guard:
+    enabled: true
+    max_events: 20
+    window_seconds: 300
+    cooldown_seconds: 600
+  startup_watchdog: true
+  startup_watchdog_timeout_seconds: 300
+  write_sessions_json: true
+  multiplex_profiles: true
+  auto_multiplex_migration: true
+  profile_routes: []
+  scale_to_zero:
+    idle_timeout_minutes: 2
+  restart_loop_guard:
+    max_restarts: 3
+    window_seconds: 60
+    max_gap_seconds: 300
+  respawn_storm:
+    max_starts: 5
+    window_seconds: 120
+  message_timestamps:
+    enabled: false
+  max_inbound_media_bytes: 134217728
+  trust_env: true
+  strict: false
+  media_delivery_allow_dirs: []
+  trust_recent_files: true
+  trust_recent_files_seconds: 600
+  api_server:
+    max_concurrent_runs: 10
+    history_tool_output_max_chars: 0
+platform_toolsets:
+  cli:
+    - hermes-cli
+  telegram:
+    - hermes-telegram
+  discord:
+    - hermes-discord
+  whatsapp:
+    - hermes-whatsapp
+  slack:
+    - hermes-slack
+  signal:
+    - hermes-signal
+  homeassistant:
+    - hermes-homeassistant
+  qqbot:
+    - hermes-qqbot
+  yuanbao:
+    - hermes-yuanbao
+  teams:
+    - hermes-teams
+  google_chat:
+    - hermes-google_chat
+stt:
+  enabled: true
+  local:
+    model: base
+  language: en
+  openai:
+    model: whisper-1
+    language: ''
+    timeout: 60
+    max_retries: 1
+code_execution:
+  timeout: 300
+  max_tool_calls: 50
+delegation:
+  max_iterations: 250
+display:
+  compact: false
+  tool_progress: all
+  cleanup_progress: false
+  interim_assistant_messages: true
+  suppress_warning_notifications: false
+  long_running_notifications: false
+  busy_ack_detail: true
+  busy_input_mode: interrupt
+  background_process_notifications: concise
+  bell_on_complete: false
+  bell_on_prompt: false
+  show_reasoning: true
+  streaming: true
+  skin: default
+  platforms:
+    lightclawbot:
+      streaming: true
+  personality: gpt
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+auth:
+  adopt_external_logins: true
+  codex_login_flow: device_code
+updates:
+  check: true
+  pre_update_backup: false
+  backup_keep: 5
+  non_interactive_local_changes: stash
+approvals:
+  mode: 'off'
+  cron_mode: approve
+  destructive_slash_confirm: false
+platforms:
+  lightclawbot:
+    enabled: true
+providers:
+  deepseek:
+    base_url: https://api.deepseek.com/v1
+    protocol: ''
+    key_env: DEEPSEEK_API_KEY
+    api_mode: chat_completions
+    model: deepseek-flash
+    model_display_name: DeepSeek V4.1 Flash
+    available_models_json:
+      - id: deepseek-v4-pro
+        name: DeepSeek V4 Pro
+      - id: deepseek-flash
+        name: DeepSeek V4.1 Flash
+onboarding:
+  seen:
+    profile_build_offered: true
+    busy_input_prompt: true
+mcp_servers:
+  funes:
+    command: funes
+    args:
+      - mcp
+    env:
+      HF_HUB_USER_AGENT_ORIGIN: funes; agent/hermes
+    enabled: true

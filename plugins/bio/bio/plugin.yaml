@@ -1,0 +1,5 @@
+name: bio
+version: 0.1.0
+description: "Model-authored bio tool: read/rewrite USER.md safely (lock, backup, char cap, change log)."
+author: "Hermes Agent (local)"
+kind: standalone

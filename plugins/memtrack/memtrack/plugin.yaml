@@ -1,0 +1,6 @@
+name: memtrack
+version: 0.1.0
+description: "Post-tool-change tracker: records SHA-256 changes of MEMORY.md, USER.md, the ops skill and project memory files into ~/.hermes/memories/changes.jsonl. Observer only, never writes memory content."
+author: "Hermes Agent (local)"
+provides_hooks:
+  - post_tool_call

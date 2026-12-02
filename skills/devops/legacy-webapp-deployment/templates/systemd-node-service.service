@@ -1,0 +1,26 @@
+[Unit]
+Description=<项目名> self-hosted backend
+After=network.target
+
+[Service]
+Type=simple
+User=<运行用户，如 ubuntu / www>
+Group=<同用户组>
+WorkingDirectory=<部署目录，如 /home/ubuntu/work/<name>/<src>>
+# 应用端口只绑本机，由 nginx 对外：避免绕代理直连
+Environment=HOST=127.0.0.1
+Environment=PORT=<应用端口，如 8081>
+# 配置文件若支持 env-file：缺文件不报错，首启自动生成数据与口令
+ExecStart=<解释器绝对路径> --env-file-if-exists=server/.env <入口，如 server/server.js>
+Restart=always
+RestartSec=3
+StandardOutput=append:<部署目录父级>/logs/<name>.log
+StandardError=append:<部署目录父级>/logs/<name>.log
+
+[Install]
+WantedBy=multi-user.target
+
+# 用法：cp 到 /etc/systemd/system/<name>.service，systemctl daemon-reload && systemctl enable --now <name>
+# 首次启动后立刻看日志：应用可能在首启时生成 admin-token.txt / 种子数据 / 冷备
+# 申请时不要设 NODE_ENV=production 之类「关掉本地调试」的开关：那会让本机也登录不了，
+# 公网安全靠反代传 X-Forwarded-For + 应用自身的来源判定。

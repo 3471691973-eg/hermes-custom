@@ -1,0 +1,10 @@
+{
+  "name": "@tenpay/weixinpay-hermes",
+  "version": "1.9.105",
+  "description": "ClawPay plugin for Hermes Agent — Python plugin shell + armored Node stdio MCP sidecar, device-auth Open protocol, openclaw CLI variant",
+  "type": "module",
+  "main": "./dist/mcp-server.mjs",
+  "engines": {
+    "node": ">=22"
+  }
+}

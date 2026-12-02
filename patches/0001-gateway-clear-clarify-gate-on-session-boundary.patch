@@ -1,0 +1,15 @@
+diff --git a/gateway/run_agent_cache.py b/gateway/run_agent_cache.py
+index 22db90dbb0..561b441fce 100644
+--- a/gateway/run_agent_cache.py
++++ b/gateway/run_agent_cache.py
+@@ -390,6 +390,10 @@ class GatewayAgentCacheMixin:
+             state.persistent.update_prompt_pending = False
+         for mod, attr, what in (
+             ("tools.slash_confirm", "clear", "slash-confirm"), ("tools.approval", "clear_session", "approval"),
++            # Local fix: a pending clarify survives a boundary switch otherwise, so the next typed
++            # message is swallowed as that stale prompt's answer and the blocked turn lingers until
++            # the clarify timeout (3600s).
++            ("tools.clarify_gateway", "clear_session", "clarify"),
+         ):
+             try:
+                 clear = getattr(importlib.import_module(mod), attr)

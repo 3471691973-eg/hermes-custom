@@ -1,0 +1,116 @@
+diff --git a/plugins/memory/mem0/_backend.py b/plugins/memory/mem0/_backend.py
+index c1abd8925a..1ea0e3e9f9 100644
+--- a/plugins/memory/mem0/_backend.py
++++ b/plugins/memory/mem0/_backend.py
+@@ -4,8 +4,14 @@ from __future__ import annotations
+ 
+ from abc import ABC, abstractmethod
+ from contextlib import closing, suppress
++import hashlib
++import json
++import logging
++import threading
+ from typing import Any
+ 
++logger = logging.getLogger(__name__)
++
+ 
+ def _add_kwargs(user_id: str, agent_id: str, infer: bool, metadata: dict | None) -> dict[str, Any]:
+     return {"user_id": user_id, "agent_id": agent_id, "infer": infer, **({"metadata": metadata} if metadata else {})}
+@@ -98,6 +104,16 @@ class SelfHostedBackend(Mem0Backend):
+ _DIRECT_OPENAI_PROVIDER = "hermes_openai"
+ _DIRECT_OPENAI_CLASS_PATH = "plugins.memory.mem0._openai_llm.DirectOpenAILLM"
+ 
++# Local Qdrant file mode locks its storage folder exclusively, so a second backend in the same
++# process fails with "Storage folder ... is already accessed by another instance". The gateway
++# builds one backend per live agent and keeps several agents alive, so cache the constructed
++# Memory per storage identity and hand it back instead of opening the folder again.
++_OSS_MEMORY_CACHE: dict[str, Any] = {}
++_OSS_MEMORY_CACHE_LOCK = threading.Lock()
++#: cache_key -> storage identity (folder/URL + collection), so a config change can find the
++#: Memory already holding this store's lock and reuse it instead of failing to open it twice.
++_OSS_MEMORY_STORAGE: dict[str, str] = {}
++
+ 
+ def _register_direct_openai_provider() -> None:
+     """Register Hermes' OpenAI-only Mem0 LLM provider once per factory."""
+@@ -119,6 +135,17 @@ class OSSBackend(Mem0Backend):
+         from mem0 import Memory
+         from ._oss_providers import EMBEDDER_PROVIDERS, KNOWN_DIMS, LLM_PROVIDERS
+ 
++        # mem0 opens a SECOND file-locked qdrant store (~/.mem0/migrations_qdrant) only for its own
++        # telemetry, and posts events to a third party. Both are unwanted here: the extra store doubles
++        # the lock surface (any second Hermes process then dies on a folder nobody reads) and ships
++        # conversation-derived usage off-box. Flip the module flag rather than the env var: ``main``
++        # reads it at Memory.__init__ (the extra store) and ``telemetry.capture_event`` at call time,
++        # and the env var would outlive this backend in the process. Non-mem0 installs are unaffected.
++        with suppress(Exception):
++            import mem0.memory.main as _mem0_main
++            import mem0.memory.telemetry as _mem0_telemetry
++            _mem0_main.MEM0_TELEMETRY = _mem0_telemetry.MEM0_TELEMETRY = False
++
+         def _provider_block(name: str, registry: dict) -> dict:
+             """Copy of oss_config[name] with the legacy ``api_base`` key mapped to the provider's canonical base-URL key."""
+             block = dict(oss_config[name])
+@@ -141,18 +168,50 @@ class OSSBackend(Mem0Backend):
+             self._recreate_collection_if_dims_changed(vector_store.get("provider", "qdrant"), vs_config, dims)
+         vector_store["config"] = vs_config
+         config = {"vector_store": vector_store, "llm": _provider_block("llm", LLM_PROVIDERS), "embedder": _provider_block("embedder", EMBEDDER_PROVIDERS), "version": "v1.1"}
+-        if str(config["llm"].get("provider") or "").strip().lower() == "openai":
+-            # mem0 validates LlmConfig.provider before its factory lookup: build the supported OpenAI config, then swap the provider.
+-            _register_direct_openai_provider()
+-            from mem0.configs.base import MemoryConfig
+-            memory_config = MemoryConfig(**config)
++        # mem0's extraction system prompt is a module constant; ``custom_instructions`` is the only
++        # supported hook into it (rendered as a "## Custom Instructions" section of the user prompt).
++        # Hermes passes it through so facts are stored in the user's language instead of English.
++        if custom_instructions := str(oss_config.get("custom_instructions") or "").strip():
++            config["custom_instructions"] = custom_instructions
++        cache_key = hashlib.sha256(json.dumps(config, sort_keys=True, default=str).encode()).hexdigest()
++        storage_id = f'{vector_store.get("provider", "qdrant")}://{vs_config.get("path") or vs_config.get("url") or "?"}#{vs_config.get("collection_name", "mem0")}'
++        with _OSS_MEMORY_CACHE_LOCK:
++            cached = _OSS_MEMORY_CACHE.get(cache_key)
++            if cached is not None:
++                self._memory = cached
++                return
+             try:
+-                memory_config.llm.provider = _DIRECT_OPENAI_PROVIDER
+-            except (AttributeError, TypeError) as exc:
+-                raise RuntimeError("mem0 MemoryConfig does not expose a mutable llm.provider for the Hermes OpenAI OSS backend") from exc
+-            self._memory = Memory(memory_config)
+-        else:
+-            self._memory = Memory.from_config(config)
++                if str(config["llm"].get("provider") or "").strip().lower() == "openai":
++                    # mem0 validates LlmConfig.provider before its factory lookup: build the supported OpenAI config, then swap the provider.
++                    _register_direct_openai_provider()
++                    from mem0.configs.base import MemoryConfig
++                    memory_config = MemoryConfig(**config)
++                    try:
++                        memory_config.llm.provider = _DIRECT_OPENAI_PROVIDER
++                    except (AttributeError, TypeError) as exc:
++                        raise RuntimeError("mem0 MemoryConfig does not expose a mutable llm.provider for the Hermes OpenAI OSS backend") from exc
++                    self._memory = Memory(memory_config)
++                else:
++                    self._memory = Memory.from_config(config)
++            except Exception as exc:
++                # Editing mem0.json while the store is already open in THIS process changes the cache
++                # key, so the new config tries a second open and hits the folder lock the live Memory
++                # is holding. Serve the live instance (old config) instead of failing the provider —
++                # a restart is the documented way for the edit to take effect.
++                if "already accessed by another instance" not in str(exc):
++                    raise
++                live = next((_OSS_MEMORY_CACHE[k] for k, sid in _OSS_MEMORY_STORAGE.items() if sid == storage_id and k in _OSS_MEMORY_CACHE), None)
++                if live is None:
++                    raise
++                logger.warning(
++                    "mem0 OSS config changed while %s is already open in this process; reusing the live Memory with its original config until Hermes restarts.",
++                    storage_id,
++                )
++                self._memory = live
++                return
++            _OSS_MEMORY_CACHE[cache_key] = self._memory
++            _OSS_MEMORY_STORAGE[cache_key] = storage_id
++
+ 
+     @staticmethod
+     def _recreate_collection_if_dims_changed(provider: str, vs_config: dict, expected_dims: int) -> None:

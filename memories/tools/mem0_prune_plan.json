@@ -1,0 +1,257 @@
+{
+ "created": "2026-11-05",
+ "purpose": "删除对话事件/助手指令型记忆，保留用户与环境事实",
+ "keep_ids": [
+  "0a2f45ba-6086-4f9d-a0ae-0b383f92846c",
+  "387726d1-ed6d-46fc-9ca1-b37f87a78817",
+  "39951e7e-5ef7-4679-9230-345c530ef97c",
+  "4a0b2514-ba6c-40be-9cb2-ea283499514c",
+  "4c026982-0593-4034-8f78-49f9f3749f3b",
+  "7d70a9e0-492c-4ca1-a830-43beb1942110",
+  "b0d5c1bf-a047-4e2c-b083-82e933000667",
+  "b7aeb578-3d43-4688-8724-b32f5bcce816",
+  "e444d446-5915-42d8-8f3b-e8b4a952978a"
+ ],
+ "delete": [
+  {
+   "id": "669e2f62-887f-428c-8fe7-a3d13cdba73f",
+   "text": "2026年11月4日19:41，助手确认 mem0 记忆系统改造成功，三条链路实测全部通过，用户当前正在使用改造后的系统",
+   "sha256": "e6a7bf1aaaa7d1f0"
+  },
+  {
+   "id": "45f59068-7086-44a0-875e-aacaa9d14aa5",
+   "text": "2026年11月4日19:57:11 启动后，mem0 记忆系统全部生效并真正运行起来，日志显示 19:57:41 注册 Memory provider 'mem0'（4 tools），19:57:42 spaCy lemma model 和 full model 加载成功，19:57:43 BM25 encoder（fastembed Qdrant/bm25）加载成功",
+   "sha256": "7b12e9273fc69885"
+  },
+  {
+   "id": "2f51312c-1ab0-4298-8751-9fcee9273ff1",
+   "text": "mem0 的 en_core_web_sm 安装包是通过 ghfast.top 代理下载的 wheel 文件，安装早已完成，探测任务失败不影响安装结果",
+   "sha256": "b6404134da2f05ef"
+  },
+  {
+   "id": "177dcac6-12fe-415d-a393-e253a8363105",
+   "text": "副本实测结果：mem0 collection 共32个点，其中2条已有bm25向量（装完fastembed后新写入的），30条缺失需要回填",
+   "sha256": "11b6d77d1701d1e8"
+  },
+  {
+   "id": "2bc3838d-ab9d-427b-a6f0-d0a27424f971",
+   "text": "助手为 mem0 安装了 spacy 3.8.18（用于实体抽取和词形还原）、en_core_web_sm 3.8.0（spacy 所需的英文模型，12.8MB）和 fastembed 0.9.1（用于 BM25 关键词检索）",
+   "sha256": "fa5cfa742a078e8a"
+  },
+  {
+   "id": "1ffb08c6-c8b6-407b-a1c5-1ed96ec1f54d",
+   "text": "助手修复了 mem0 事实被存成英文的问题：mem0 的抽取系统提示词是模块常量，唯一入口是 custom_instructions，插件此前未透传；现已透传，并在 ~/.hermes/mem0.json 中写入中文要求（技术术语保留原文）",
+   "sha256": "9eb2587ea7dafe06"
+  },
+  {
+   "id": "03e8771c-93f3-47c3-8ddc-f45c07f431ca",
+   "text": "助手发现最新版 Model Spec（v2026.10.29）已删除大部分详细风格条款，CHANGELOG 原文为 “Removes most detailed style guidance”；助手此前引用 2025-04-11 版本说明“官网怎么写的”，引用的其实是已废弃章节",
+   "sha256": "f0af0e301a3d6173"
+  },
+  {
+   "id": "187592c4-7708-4d7f-9d9b-2f541579dc27",
+   "text": "助手实测修复效果（独立进程、内存库、真实调用 DeepSeek 抽取一次），成功抽取三条中文记忆：用户准备大学英语六级（CET-6）、四级成绩刚好过线约430分、每天能挤出两小时学习、用户住在成都；检索命中分数分别为 0.69、0.40、0.31",
+   "sha256": "ca9279ac4145a35d"
+  },
+  {
+   "id": "cefa0e27-4baa-4fb6-9fb6-180d7286c491",
+   "text": "助手已写好回填脚本 ~/.hermes/memories/tools/mem0_backfill_bm25.py，并在生产库的副本上完整跑通验证",
+   "sha256": "b7c1a9819e66de58"
+  },
+  {
+   "id": "684cdb6c-cfd5-4de9-8617-2d0dfbc0c5e8",
+   "text": "助手已完成对 config.yaml 第 99-103 行 gpt 档的重写，只保留现行版 Model Spec 中仍有效且与本地场景相关的条款",
+   "sha256": "dfddcbf4db574ec4"
+  },
+  {
+   "id": "38759a46-c903-447e-a67f-8a907069991a",
+   "text": "助手已将 mem0.json 的 custom_instructions 从 127 字扩充到 338 字，备份文件为 mem0.json.bak-20261105-001949",
+   "sha256": "3b1776c530a4d97b"
+  },
+  {
+   "id": "afa23e87-83eb-464f-ac28-4a672bc4f7e5",
+   "text": "助手建议用户明确三项信息以制定六级备考计划：当前水平（四级分数、是否裸考过六级、听力/阅读/翻译写作中最弱的题型）、目标分数（425过线还是冲500+）、每天可投入的备考时间",
+   "sha256": "032e16e75e17782e"
+  },
+  {
+   "id": "3c885827-25dc-44ee-9d0d-348ae55066ad",
+   "text": "助手指出 custom_instructions 参与后端实例的缓存哈希（_backend.py:176），配置变更后下次新会话会新建 Memory 实例，而旧实例仍占用 qdrant 文件锁，会导致初始化直接失败",
+   "sha256": "9279fa272604363d"
+  },
+  {
+   "id": "14e54f6a-68dc-47d7-ab49-42cb6d249476",
+   "text": "助手排查发现 mem0 2.2.1 在遥测开启时会额外开启一个进程（~/ 目录下），这是跨进程互斥问题的根因之一",
+   "sha256": "abef133f4278784b"
+  },
+  {
+   "id": "bfcf0de0-b461-4b9a-826c-4cd3b3db3c43",
+   "text": "助手推荐 GitHub 仓库 0xeb/TheBigPromptLibrary 作为参考之一",
+   "sha256": "207e06f102201c90"
+  },
+  {
+   "id": "cbd912e1-ea69-4643-89a6-0dc18367f5ea",
+   "text": "助手推荐 GitHub 仓库 LouisShark/chatgpt_system_prompt（10.8k 星标，最后 push 于 2026-10-13），收录了一批泄露的 ChatGPT 和 Custom GPT 系统提示词，可看出真实 prompt 的结构（工具段、记忆段、风格段如何分块），采用 MIT 许可",
+   "sha256": "0862118585535425"
+  },
+  {
+   "id": "909f24a5-49bc-41bb-9f64-207edd600e7b",
+   "text": "助手推荐 GitHub 仓库 openai/model_spec（836 星标，最后 push 于 2026-10-29），称其为唯一权威参考，采用 CC0 许可，是官方规范原文，可逐条对照修改",
+   "sha256": "a3e822d4da2c4801"
+  },
+  {
+   "id": "82e96dcb-b58f-4851-9de8-8910b49f5da9",
+   "text": "助手提示用户执行 hermes gateway restart 后，日志中出现“BM25 encoder loaded”和“spaCy lemma model loaded”即表示 mem0 改造彻底落地",
+   "sha256": "5239011cd12ffc03"
+  },
+  {
+   "id": "f3245295-7467-4422-9656-a3b0eb1279a1",
+   "text": "助手核对 mem0 源码后确认 custom_instructions 会渲染成 ## Custom Instructions 段落，并在模板中标记为最高优先级（site-packages/mem0/configs/prompts.py:547,1044）",
+   "sha256": "d3c7731022e91c2c"
+  },
+  {
+   "id": "c6ab915b-189c-4dab-8e19-96948a92c707",
+   "text": "助手没有执行日志中建议的“install mem0ai[extras]”，因为该 extra 会顺带安装 torch、sentence-transformers 和 langchain 等整套依赖，在这台机器上要占 1GB 以上，不值得",
+   "sha256": "cea1f642499e1c06"
+  },
+  {
+   "id": "a919ec1d-aa6c-4a2f-8e30-a46aaf903321",
+   "text": "助手澄清其风格并非照抄 OpenAI 官网的 GPT 提示词：OpenAI 从未公开发布 ChatGPT 的系统提示词，助手引用的是 CC0 公有领域的 Model Spec（来自 model-spec.openai.com）中的准则，而非原始 prompt",
+   "sha256": "abe34e0fefafcb83"
+  },
+  {
+   "id": "251b0624-228c-465e-8739-f90bae89b200",
+   "text": "助手的 personality 配置位于 /home/ubuntu/.hermes/config.yaml 第 98-103 行，目前只定义了一档名为 gpt 的配置，风格为“先一句直答，再分节展开”，tone 为“友好、平实、有对话感”",
+   "sha256": "78ad6e9d24564116"
+  },
+  {
+   "id": "b7d2a987-1e7f-4e83-a268-efdbc1a33062",
+   "text": "助手确认 mem0 后端已激活，作为记忆系统改造的验证项之一",
+   "sha256": "7cf01551da132cf5"
+  },
+  {
+   "id": "e4b27b60-797d-4a4f-86f4-34f2ee4365f4",
+   "text": "助手确认长期记忆系统（mem0）已存有用户的两条信息：正在准备2026年12月12日的六级考试、四级刚过线，并说明跨会话记忆依赖mem0检索而本会话内上下文不依赖记忆",
+   "sha256": "f4cb8d1f64a9651b"
+  },
+  {
+   "id": "af279003-57c8-4bc3-8ce8-6ca860873e76",
+   "text": "助手评估用户当前的文风配置已经像 GPT 约七成，剩下三成差距不在提示词而在机制层面",
+   "sha256": "3fa456c068b55f73"
+  },
+  {
+   "id": "c6525711-893c-4a1b-aa52-170029aeafcb",
+   "text": "助手评估：四级刚过线的水平裸考六级通常只能得320–360分，需在38天内补70–100分差距，每天备考低于1.5小时基本难以达到425分过线",
+   "sha256": "e1af91e7b13ffd44"
+  },
+  {
+   "id": "f144ecc5-7daf-4db5-8236-4dbde8320a95",
+   "text": "助手说明其“记忆协议”的 5 条内容是助手自己添加的，OpenAI 官网中没有对应内容",
+   "sha256": "4b9bf134fc8a0384"
+  },
+  {
+   "id": "ba834a10-c3a7-4d4c-8538-52382e5d7fe8",
+   "text": "助手说明若要增加多个 personality 档位，需在配置中添加 agent.personalities.<名字>，并通过 display.personality 切换；若只是临时改变语气，可直接要求“说轻松点”或“说严谨点”",
+   "sha256": "d9510c3d05576033"
+  },
+  {
+   "id": "44c5699b-7a5a-44fb-a05c-17d911d8f27b",
+   "text": "后台探测任务 proc_955e8bae298b 以退出码 28 结束，原因是 ghproxy.net 代理超时，而前两个 PyPI 镜像代理均返回 200",
+   "sha256": "12f00009fe4a0b08"
+  },
+  {
+   "id": "9be76698-265c-4af4-9719-37eadd6ab942",
+   "text": "回填BM25向量需要先停止网关，因为Qdrant库锁被网关持有，脚本运行约10秒完成，之后需再次启动网关",
+   "sha256": "81f5760db7a9d37c"
+  },
+  {
+   "id": "535b4b4c-62a4-41fa-b106-12d763e4badc",
+   "text": "回填脚本会自动先把库备份到 ~/.hermes/mem0_qdrant.bak-<时间戳>，确认无误后用户可自行删除该备份",
+   "sha256": "c6b37dba365b965f"
+  },
+  {
+   "id": "aa875f03-72c5-47d3-91a7-cd5fceed43b9",
+   "text": "在生产库上执行回填只需三条命令：hermes gateway stop、python3 ~/.hermes/memories/tools/mem0_backfill_bm25.py --apply、hermes gateway start",
+   "sha256": "7b3e8abc35b70bcc"
+  },
+  {
+   "id": "f91d3618-835c-45df-bfff-b5ee00d4ad00",
+   "text": "新的记忆抽取规则为：只抽取六个月后仍成立的事实（身份、长期偏好、环境、决定、长期项目），明确禁止抽取对话过程（谁问了什么、助手说了什么）、一次性进度和推测；每条记忆需自包含、不超过 40 字、同类合并、时间敏感内容带起始日期",
+   "sha256": "64c37e60dc8611ca"
+  },
+  {
+   "id": "f809fb95-4b4e-447d-b1ab-d95c05a2ab95",
+   "text": "此前 spaCy 模型一直报“not installed”，本次启动后已成功加载，errors.log 中除 lightclaw 一条无关的 stale callback 外没有其他告警",
+   "sha256": "0a5dca65e19fa687"
+  },
+  {
+   "id": "39b20032-17c3-4dee-a744-715cb8015e73",
+   "text": "用户四级（CET-4）刚刚过线，询问六级备考该怎么办以及距离考试还有多久",
+   "sha256": "0259d9c6d4dd8b5b"
+  },
+  {
+   "id": "88123861-def1-42a5-91d9-d96b289e8d85",
+   "text": "用户在本会话中先陈述“我最近在准备考六级”，随后第一个真正的提问是“我四级刚刚过线，该怎么办，还有多久考试”",
+   "sha256": "6b51d3a02936433f"
+  },
+  {
+   "id": "415e8472-4062-4d2a-80d5-fd794b60df79",
+   "text": "用户最早一次与助手的对话发生在2026年10月26日，从微信进入，第一句是“你好”，第一个实际任务是让助手检查服务器内存是否够用、智能体是否卡顿",
+   "sha256": "d436c435d926b087"
+  },
+  {
+   "id": "4e4695b0-b459-4bf7-83f9-07e574ef472e",
+   "text": "用户正在准备大学英语六级（CET-6）考试（2026-11 提及）。",
+   "sha256": "463e1998bcd596fb"
+  },
+  {
+   "id": "ceebf8fc-ac7f-4dfd-a7ee-6621d1b0d9ac",
+   "text": "用户的四级（CET-4）成绩是刚好过线，大约430分",
+   "sha256": "132104cd6f27b0ff"
+  },
+  {
+   "id": "9b01d09f-0cf2-49e1-b5cd-1fb54bbeb86d",
+   "text": "用户要求先对照 GitHub 上最权威的参考（openai/model_spec）修改助手配置，改完后再检查此前提出的几项差距是否仍存在；若仍有差距，先给出审计后的改造方案，再由用户决定是否修改",
+   "sha256": "f18bdc859761352a"
+  },
+  {
+   "id": "670a8ef8-d217-49a3-8768-1cf362182cc9",
+   "text": "用户要求助手直接修复此前发现的三个问题（mem0 记忆系统相关），助手已完成其中两个，第三个跨进程互斥问题只修好一半，另一半需要用户决定是否接受代价",
+   "sha256": "1042ead986827f65"
+  },
+  {
+   "id": "796a8863-dbba-4fd4-8c22-887d68583bc4",
+   "text": "用户要求安装 mem0 相关依赖，助手已完成安装并实测通过",
+   "sha256": "cbcbc1e99f6fc8f8"
+  },
+  {
+   "id": "f76b6357-60f2-46cc-ad33-cf4e810f6a30",
+   "text": "用户记得助手的风格是照抄官网 GPT 风格，并询问官网对此是如何说明的",
+   "sha256": "1204a166508fb1ef"
+  },
+  {
+   "id": "ec193aca-4814-4029-875a-f88e4aae76cd",
+   "text": "用户询问助手是否有情绪档位，并关心能否调整助手的表达风格或语气",
+   "sha256": "299861f87fb554f6"
+  },
+  {
+   "id": "0d60baca-0a2a-4a3a-9c31-7465de7c88a5",
+   "text": "用户询问如何把助手改造得更像 GPT，并问 GitHub 上是否有可参考的仓库",
+   "sha256": "f9b2f2dbfeb7b9fd"
+  },
+  {
+   "id": "04bc4f4c-00c1-4f89-ac68-238cde0a684c",
+   "text": "用户选择方案 A 来降低检索噪声，即扩充 mem0.json 的 custom_instructions 抽取规则",
+   "sha256": "c9373c1edcba6f08"
+  },
+  {
+   "id": "04565f6e-720a-4054-8588-20ab07ed9a91",
+   "text": "用户选择方案A：为30条旧记忆回填BM25命名向量，写脚本给每个点补上bm25命名向量，不动dense向量，也不改记忆内容",
+   "sha256": "3f5a1d1057d18dc5"
+  },
+  {
+   "id": "b44f0a9d-dad7-4c51-83f5-85109a08117f",
+   "text": "网关于2026年11月4日19:37:33重启，晚于 mem0.json 的19:31改动，因此新配置已成功加载",
+   "sha256": "bd76c247f5adb43f"
+  }
+ ]
+}

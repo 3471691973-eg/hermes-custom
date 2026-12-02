@@ -1,0 +1,92 @@
+--- a/plugins/memory/mem0/__init__.py
++++ b/plugins/memory/mem0/__init__.py
+@@ -41,6 +41,10 @@
+ # The default fits a 512-token embedder (measured: 450 OK, 600 -> HTTP 500 on
+ # bge-small-zh-v1.5:f16); ``sync_max_chars`` in mem0.json raises it for larger windows.
+ _SYNC_MSG_MAX_CHARS = 450
++#: Relevance floor for OSS recall (see ``OSSBackend.search``): below it a hit is dropped, not injected.
++_DEFAULT_MIN_SCORE = 0.6
++#: Memories injected automatically at turn start; the tool can still ask for more explicitly.
++_PREFETCH_TOP_K = 4
+ 
+ 
+ # Sentence ends recognized when trimming a synced message. Deliberately unordered:
+@@ -106,7 +110,7 @@
+ 
+ 
+ TOOL_SCHEMAS = [
+-    _schema("mem0_search", "Search the user's memories by meaning; returns facts ranked by relevance. Use this before answering any question that may depend on what you know about the user (preferences, facts, history, people, projects, past decisions). For multi-part or multi-hop questions, call it several times — vary the wording and run follow-up searches on what earlier results reveal; one search is rarely enough.",
++    _schema("mem0_search", "Search the user's memories by meaning; returns facts ranked by relevance. Use this before answering any question that may depend on what you know about the user (preferences, facts, history, people, projects, past decisions). One query is usually enough; search again with different wording only when the result is empty or clearly off-topic. Hits below the relevance floor are dropped, so a short list (or none) means the memory is not there — say so instead of padding an answer from near-misses.",
+             {"query": ("string", "What to search for."), "top_k": ("integer", "Max results (default: 10, max: 50)."), "rerank": ("boolean", "Rerank results for relevance (default: false, platform mode only).")}, ["query"]),
+     _schema("mem0_add", "Store a durable fact about the user, verbatim (no LLM extraction). Call this the moment the user states a lasting preference, correction, decision, or personal detail worth recalling on future turns — don't wait to be asked to remember. Skip transient chit-chat and facts you've already stored.",
+             {"content": ("string", "The fact to store.")}, ["content"]),
+@@ -131,6 +135,7 @@
+         self._mode, self._api_key, self._host, self._user_id, self._agent_id = "platform", "", "", _DEFAULT_USER_ID, "hermes"
+         self._rerank_default, self._channel = False, "cli"  # channel = gateway name (cli/telegram/discord/...)
+         self._sync_max_chars = _SYNC_MSG_MAX_CHARS
++        self._min_score = _DEFAULT_MIN_SCORE
+         self._prefetch_query = self._prefetch_result = ""
+         self._prefetch_done = self._atexit_registered = False
+         self._consecutive_failures, self._breaker_open_until = 0, 0.0  # circuit breaker state
+@@ -178,7 +183,7 @@
+         try:
+             from . import _backend
+             if self._mode == "oss":
+-                return _backend.OSSBackend(self._config.get("oss", {}))
++                return _backend.OSSBackend(self._config.get("oss", {}), min_score=self._min_score)
+             return _backend.SelfHostedBackend(self._api_key, self._host) if self._host else _backend.PlatformBackend(self._api_key)
+         except Exception as e:
+             logger.error("Mem0 backend failed to initialize (%s mode): %s", self._mode, e)
+@@ -236,6 +241,13 @@
+         self._rerank_default = _rr.lower() in ("true", "1", "yes") if isinstance(_rr, str) else bool(_rr)
+         self._channel = kwargs.get("platform") or "cli"
+         self._sync_max_chars = int(cfg.get("sync_max_chars") or _SYNC_MSG_MAX_CHARS)
++        # OSS recall floor: below this score a hit is dropped instead of injected. Config-driven so
++        # tuning (a weak day of matching) is an edit to mem0.json, not another patch to this tree.
++        try:
++            score = float(cfg.get("min_score", _DEFAULT_MIN_SCORE))
++        except (TypeError, ValueError):
++            score = _DEFAULT_MIN_SCORE
++        self._min_score = min(1.0, max(0.0, score))
+         self._backend = self._create_backend()
+         if self._backend and not self._atexit_registered:
+             atexit.register(self._shutdown_backend)
+@@ -273,7 +285,7 @@
+             return
+ 
+         def _run():
+-            results = self._try(lambda: self._search(query, backend=backend), logger.debug, "Mem0 prefetch failed: %s")
++            results = self._try(lambda: self._search(query, top_k=_PREFETCH_TOP_K, backend=backend), logger.debug, "Mem0 prefetch failed: %s")
+             lines = [r.get("memory", "") for r in (results or []) if r.get("memory")]
+             body = "## Mem0 Memory\n" + "\n".join(f"- {l}" for l in lines) if lines else ""
+             with self._prefetch_lock:
+--- a/plugins/memory/mem0/_backend.py
++++ b/plugins/memory/mem0/_backend.py
+@@ -130,7 +130,11 @@
+ class OSSBackend(Mem0Backend):
+     """Wraps mem0.Memory for self-hosted (OSS) mode."""
+ 
+-    def __init__(self, oss_config: dict):
++    def __init__(self, oss_config: dict, min_score: float = 0.0):
++        # Recall floor. mem0 accepts ``threshold`` but defaults it to 0.1, low enough that a question
++        # the store cannot answer still returns a full page of near-misses (measured here: related
++        # hits 0.67-0.79, unrelated 0.38-0.53). Filtering at the backend keeps every call site honest.
++        self._min_score = min_score
+         import os
+         from mem0 import Memory
+         from ._oss_providers import EMBEDDER_PROVIDERS, KNOWN_DIMS, LLM_PROVIDERS
+@@ -249,8 +253,12 @@
+                         if row and row[0] > 0 and row[0] != expected_dims:
+                             cur.execute(pgsql.SQL("DROP TABLE IF EXISTS {}").format(pgsql.Identifier(collection_name)))
+ 
+-    def search(self, query: str, *, filters: dict, top_k: int = 10, rerank: bool = False) -> list[dict]:
+-        return _unwrap_results(self._memory.search(query, filters=filters, top_k=top_k))
++    def search(self, query: str, *, filters: dict, top_k: int = 10, rerank: bool = False,
++               threshold: float | None = None) -> list[dict]:
++        return _unwrap_results(self._memory.search(
++            query, filters=filters, top_k=top_k,
++            threshold=self._min_score if threshold is None else threshold,
++        ))
+ 
+     def add(self, messages: list, *, user_id: str, agent_id: str, infer: bool = False, metadata: dict | None = None) -> dict:
+         return self._memory.add(messages, **_add_kwargs(user_id, agent_id, infer, metadata))

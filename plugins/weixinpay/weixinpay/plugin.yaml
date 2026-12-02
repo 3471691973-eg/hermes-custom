@@ -1,0 +1,19 @@
+# Hermes Agent plugin manifest for 微信支付AI专属卡 (@tenpay/weixinpay-hermes).
+#
+# v1 manifest on purpose: it loads unchanged on every Hermes release in the
+# supported window (v2026.6.19 → main). Unknown fields are ignored by older
+# releases, so the v2 metadata below is safe to keep.
+name: weixinpay
+version: '1.9.105'
+description: 微信支付AI专属卡 — 在 Hermes 对话中开通微信AI支付、以文字链发起支付、支付成功后自动续任务、提交问题反馈。
+author: Tenpay
+kind: standalone
+provides_tools:
+  - weixinpay_register
+  - weixinpay_pay
+  - weixinpay_feedback
+  - weixinpay_api_level
+  - weixinpay_self_update
+manifest_version: 2
+api_version: 1
+tags: [payment, wechatpay]

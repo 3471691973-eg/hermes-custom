@@ -1,0 +1,63 @@
+{
+  "jobs": [
+    {
+      "id": "d09c1b5fd389",
+      "name": "记忆 dreaming（夜间整理）",
+      "prompt": "夜间记忆整理（dreaming）。上面注入的上下文是 dream_input.py 的输出：上次整理之后的新对话、当前 bio、当前 saved memories（每行开头是 8 位短 id），末尾给了完整 uuid 映射文件 `/home/ubuntu/.hermes/memory/dream-context.json`。\n\n按技能 gpt-memory 的「dreaming」一节执行，只做三件事：\n\n1. bio：只有出现新的稳定偏好/身份变化/新决定时才改。用 bio 工具（先 action=read），action=write 整块重写，上限 1375 字符；没有新材料就不动。bio 写文件，cron 里可以直接改。\n2. saved memories：你这个 cron 会话是独立进程，拿不到 qdrant 锁，**不要调用 mem0_* 工具**（会报 already accessed）。改用排队：先读 dream-context.json 把短 id 换成完整 uuid，再 `python3 ~/.hermes/memory/queue_ops.py update <uuid> \"新文本\" --why \"…\"` 或 `delete <uuid> --why \"…\"`；网关下一次会话初始化时会自动执行。判据：合并同义条目、删除过程型脏条目（形如「助手提醒…」「用户被告知…」、一次性进度、系统配置值）与已被 bio 完整覆盖的条目；不得删授权边界、已确认决定、未解决风险。\n3. 视图：有改动就跑 python3 ~/.hermes/memory/build_summary.py，并往 ~/.hermes/memory/dreams/<YYYY-MM>.md 追加一节（日期、改了什么、id、理由）。\n\n收尾：无论有没有改动，都运行 python3 ~/.hermes/memory/dream_input.py --commit（表示这批材料已看过）。最终回复只给一行：有改动写 `[dream] bio 18→17 条；排队 3 改 7 删`，无改动写 `[dream] 无变更`。不要复述过程，不要列清单。\n\n约束：不编造事实；不确定的内容留在原处不动；不要修改技能文件。",
+      "skills": [
+        "gpt-memory"
+      ],
+      "skill": "gpt-memory",
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "dream_input.py",
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "30 3 * * *",
+        "display": "30 3 * * *"
+      },
+      "schedule_display": "30 3 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 21
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-06T14:51:50.565421+08:00",
+      "next_run_at": "2026-11-27T03:30:00+08:00",
+      "last_run_at": "2026-11-26T03:31:44.673741+08:00",
+      "last_status": "ok",
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "failure_streak": 0,
+      "deliver": "lightclawbot:100053975798",
+      "origin": {
+        "platform": "lightclawbot",
+        "chat_id": "100053975798",
+        "chat_name": null,
+        "thread_id": "5a6228bc-48fd-47f1-a340-600dd39997fc",
+        "user_id": "100053975798",
+        "scope_id": null
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "fire_claim": null,
+      "last_dispatch": {
+        "scheduled_at": "2026-11-26T03:30:00+08:00",
+        "dispatched_at": "2026-11-26T03:30:21.449446+08:00",
+        "lateness_seconds": 21.4,
+        "kind": "on_time"
+      }
+    }
+  ],
+  "updated_at": "2026-11-26T03:31:44.715160+08:00"
+}
