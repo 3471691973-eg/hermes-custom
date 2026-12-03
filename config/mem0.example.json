@@ -1,0 +1,34 @@
+{
+  "mode": "oss",
+  "agent_id": "hermes",
+  "min_score": 0.6,
+  "prefetch_top_k": 0,
+  "sync_max_chars": 450,
+  "oss": {
+    "llm": {
+      "provider": "openai",
+      "config": {
+        "model": "deepseek-chat",
+        "openai_base_url": "https://api.deepseek.com/v1",
+        "api_key": "<FILL: DEEPSEEK_API_KEY>"
+      }
+    },
+    "embedder": {
+      "provider": "openai",
+      "config": {
+        "model": "bge-small-zh-v1.5",
+        "embedding_dims": 512,
+        "openai_base_url": "http://127.0.0.1:8123/v1",
+        "api_key": "local-embed"
+      }
+    },
+    "vector_store": {
+      "provider": "qdrant",
+      "config": {
+        "path": "/home/ubuntu/.hermes/mem0_qdrant",
+        "collection_name": "mem0"
+      }
+    },
+    "custom_instructions": "只提取关于用户的、长期稳定的事实：身份、偏好、习惯、技术栈里稳定的选择、明确做出的决定、重要的人际关系。\n禁止写入：系统配置值、文件路径、补丁编号、一次性进度、任务过程、助手自己的行为或举例、对话事件本身（不要写「用户询问…」「助手说明…」）。\n每条用一句简体中文陈述，技术术语保留英文原文；一条只讲一件事。\n反例（不要写）：「用户使用 mem0 网关，阈值 0.6」「助手修改了 _backend.py」「用户询问了部署步骤」「补丁 0002 已应用」。\n正例（可以写）：「用户从 2026-11 起练吉他」「用户偏好结论先行的回答」「用户在做 campus_resource 项目」。"
+  }
+}

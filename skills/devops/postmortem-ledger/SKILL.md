@@ -72,6 +72,15 @@ metadata:
 
 6. **回读校验**。推送脚本已内置逐字节比对；不要只信 HTTP 200。
 
+7. **跑仓库自带的冒烟测试**。修复涉及 `restore.sh` / `memory_sync.py` / `push_files.py`
+   这类“跑错就毁环境”的脚本时，必须跑 `bash tests/smoke-restore.sh`；它会在隔离
+   的 HOME 里完整跑一遍复原并断言关键产物（memory/、mem0.json、cron 暂停、插件不被覆盖）。
+   判据：结尾 `✔ 冒烟测试全部通过`。失败则本轮的修复不算完成。
+
+8. **仓库与线上对齐**。`memory_sync` 直接推远端、`push_files` 从本地副本推——
+   两个写入者会让本地副本落后。推送后确认 `git log` 与远端 HEAD 一致，不一致就把
+   远端文件拉回本地（它才是唯一真相）。
+
 ## Quick Reference
 
 ```bash
@@ -103,6 +112,9 @@ terminal(command='GH_TOKEN=… python3 <skill>/scripts/push_files.py <repo-dir> 
   比对 `ps -o lstart= -p <pid>` 与文件 mtime，文件更新就说明要重启。
 - **在网关进程内重启网关**。守卫会拒绝 `systemctl restart`，且 `setsid` 起的自检子进程
   会随 cgroup 一起被杀。要脱离 cgroup 用 `systemd-run --user --unit=… <script>`。
+- **脚本正文里写死重启网关的命令**。守卫是按**文本**匹配的：`restore.sh` 的“下一步”提示里
+  出现过 `hermes gateway restart`，结果整个脚本在 agent 会话里根本跑不起来。
+  命令写进文档，脚本里只放路径引用。
 
 ## Verification
 
@@ -110,4 +122,5 @@ terminal(command='GH_TOKEN=… python3 <skill>/scripts/push_files.py <repo-dir> 
 - [ ] 新记录的「下次」段落是一行可执行命令，不是「要注意」
 - [ ] `cat VERSION` 与 `README.md` 变更记录一致
 - [ ] 推送脚本输出每个文件「一致」
+- [ ] `bash tests/smoke-restore.sh` 输出「全部通过」（改了复原/同步脚本时）
 - [ ] `curl -s api.github.com/repos/<o>/<r>/contents/VERSION` 返回新版本号

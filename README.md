@@ -24,6 +24,7 @@ Hermes Agent 的**个人定制快照**，用于重装系统后复原。不是应
 | `config/hermes-gateway.service` | 用户级 systemd 单元 |
 | `config/bashrc-hermes-wrapper.sh` | `hermes update` 后自动重打补丁的 shell 包装 |
 | `config/secrets.example.env` | 需要的环境变量清单（只有键名，无值） |
+| `config/mem0.example.json` | mem0 OSS 配置模板（api_key 留空，复原时自动生成 `mem0.json`） |
 | `patches/` | 本机补丁：`0001` clarify 清理、`0002-mem0-suite`、`apply_patches.sh`（幂等） |
 | `patches/archive/` | 已被 0002 合并的旧补丁（0002–0005），0.21.5 专用 |
 | `skills/` | 48 个技能：自建 `projects/` `personal/` `devops/` `dev-god` `gpt-memory` 等 + 官方捆绑 |
@@ -32,8 +33,9 @@ Hermes Agent 的**个人定制快照**，用于重装系统后复原。不是应
 | `memory/` | 记忆工具链：`biolib.py` `bioctl.py` `sensitive.py` `queue_ops.py` `build_summary.py` `dream_input.py` `memory_sync.py` + `SUMMARY.md` `mode.json`（由 dreaming 自动同步） |
 | `cron/jobs.json` | 定时任务（dreaming 夜间整理） |
 | `restore.sh` | 复原脚本（自动识别 profile 作用域与 Hermes 版本） |
+| `tests/smoke-restore.sh` | 冒烟测试：隔离 HOME 里跑一遍复原，断言 15 项关键产物 |
 | `RESTORE-0.23.md` | 跨版本复原指南 |
-| `ERRORS.md` | 复原过程复盘：8 个错误的根因与下次做法 |
+| `ERRORS.md` | 复原过程复盘：11 条错误的根因与下次做法 |
 
 **不含**：`.env`（真实密钥）、会话数据库/日志、`memories/backup`（滚动快照）、
 `skills/.hub`（技能市场缓存）、mem0 向量库、本地 embedding 服务、`funes` 二进制。
@@ -81,6 +83,20 @@ hermes gateway restart
 ---
 
 ## 变更记录
+
+### 2.3.0 — 2026-12-03
+
+审计发现四处「按现版本复原会把坑重踩一遍」，逐条修掉：
+
+- `restore.sh` 补上 **`memory/` 工具链**（此前仓库有、脚本不搬，复原后 dreaming 必失败）
+- `restore.sh` 补上 **mem0 配置**：新增 `config/mem0.example.json`，复原时生成 `mem0.json`；
+  已存在则只备份不覆盖
+- `restore.sh` 所有 `cp` 加返回值检查：失败打 `✘` 并计数，结尾以非零退出（此前失败也打 `✔`）
+- `restore.sh` 正文移除重启网关的字面命令（terminal 守卫按文本匹配，导致 agent 无法执行本脚本）
+- `restore.sh` 复原 cron 时把 `deliver` 改为 `local`：平台未启用时直接投递原 chat 会 `delivery_failed`
+- `patches/apply_patches.sh` 换成本机已修好的版本（旧版 compile 0.21.5 的 mem0 路径，0.23 恒失败）
+- 新增 `tests/smoke-restore.sh`：隔离 HOME 完整跑一遍复原 + 15 项断言，全部通过
+- `postmortem-ledger` 技能补两条：修完必须跑冒烟测试；脚本里不要写死重启命令
 
 ### 2.2.0 — 2026-12-03
 
