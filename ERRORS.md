@@ -1,0 +1,167 @@
+# 本次还原的复盘（2026-12-02）
+
+记录这次把 `hermes-custom` 还原到一台**已重装**的 0.23.0 机器上时犯的错。目的不是自责，
+是让下一次复刻不要重复踩。
+
+---
+
+## E1 · 没有先探活就 clone，白等两次
+
+**做了什么**：直接 `git clone https://github.com/3471691973-eg/hermes-custom`。
+**结果**：`fatal: could not read Username` —— 私有库不带凭证必然这样。第二次加了凭证，
+`git clone` 又硬等 180s 超时才失败。
+
+**根因**：没先花 5 秒判断「这台机器能不能连 github.com」。
+实测本机 `curl https://github.com/` 20s 超时，但 `api.github.com` 通、`codeload.github.com` 通。
+
+**下次**：拿仓库先跑三条探活，再决定用 git 还是 HTTP API 取 tarball：
+
+```bash
+curl -sS -m 10 -o /dev/null -w 'github %{http_code}\n'   https://github.com/
+curl -sS -m 10 -o /dev/null -w 'api    %{http_code}\n'   https://api.github.com/
+curl -sS -m 10 -o /dev/null -w 'codes  %{http_code}\n'   https://codeload.github.com/
+```
+
+`github.com` 不通时用这个取包（**实测可用**）：
+
+```bash
+curl -L -H "Authorization: Bearer $GH_TOKEN" \
+     -o repo.tar.gz \
+     https://api.github.com/repos/<owner>/<repo>/tarball
+```
+
+---
+
+## E2 · 把 token 落成明文文件
+
+**做了什么**：为了让 `git clone` 不弹用户名，写了 `/…/scratch/.ghtoken` 再配 `GIT_ASKPASS`。
+虽然事后 `shred -u` 删了，但中间有一个窗口期。
+
+**下次**：token 只进进程环境变量，不落盘；用完 `unset`。要落盘就 `umask 077` + 立刻删除，
+并在同一条命令里完成。
+
+---
+
+## E3 · 误判「mem0 无法还原」，向用户下了错误结论
+
+**做了什么**：在 `~/.hermes/hermes-agent` 里 `find -iname '*mem0*'`，只找到
+`plugin-catalog/mem0.yaml`，于是判断「0.23.0 移除了 mem0，0002 补丁无处可附」，
+并把这个结论告诉了用户。
+
+**错在哪**：**只查了全局 `~/.hermes/plugins/`，没查 profile 作用域
+`~/.hermes/profiles/<profile>/plugins/`。** 实际上：
+
+- `profiles/agent-eccb3547/plugins/mem0/` 早就装着 mem0 插件 v1.3.0；
+- 而且它**已经带上了 0002 的移植版**（`_SYNC_MIN_CHARS` / `_memory_mode` /
+  `_drain_pending_ops` / `min_score` 全在），旁边还留着 `__init__.py.orig-1.3.0`；
+- `~/.hermes/mem0.json` 也在（OSS + 本地 bge-small-zh-v1.5 + qdrant）；
+- `mem0-embed.service` 在跑（`:8123`），`mem0_qdrant/` 已建库。
+
+**结论错了整整两轮对话。**
+
+**下次**：判断「某能力在不在」时，先把三个作用域都列一遍再开口：
+
+```bash
+ls ~/.hermes/plugins/
+ls ~/.hermes/profiles/*/plugins/
+hermes plugins list | grep -i <name>
+```
+
+**另一条铁律**：向用户断言「XX 做不到」之前，必须有反向搜索的证据
+（`grep -r`/`find` 覆盖所有作用域），不能只凭顶层目录为空就下结论。
+
+---
+
+## E4 · 还原写错了作用域
+
+**做了什么**：把 `memories/`、`skills/`、`plugins/` 全量 `cp` 进 `~/.hermes/`。
+
+**错在哪**：实际在跑的是 profile `agent-eccb3547`（`HERMES_HOME` 虽是 `~/.hermes`，
+但 profile 有自己的 `memories/`、`skills/`、`plugins/`、`config.yaml`，优先级更高）。
+结果大部分还原**没进到我在用的作用域**：技能在全局、记忆读的是 profile 的。
+
+**表现**：还原完 `skills_list` 里还是只有 3 个技能，而全局已经有 47 个 SKILL.md。
+
+**下次**：先确认作用域再落文件：
+
+```bash
+hermes profile list          # 当前 profile 是哪个
+ls ~/.hermes/profiles/<id>/  # 有没有 memories/ skills/ plugins/
+```
+
+有 profile 目录就往 profile 落，全局那份只当兜底。
+
+---
+
+## E5 · 「延迟重启 + 自检」方案本身就是错的
+
+**做了什么**：`setsid bash -c 'sleep 20; systemctl --user restart hermes-gateway'`，
+想先把回复发出去再重启，并让脚本写 `restart_check.log`。
+
+**结果**：`restart_check.log` **从未生成**。因为 terminal 起的进程是网关的子进程，
+落在 `hermes-gateway.service` 的 cgroup 里，`KillMode=mixed` 会连带杀掉，
+自检代码跟着服务一起死。
+
+**下次**：要让自检活过重启，得脱离 cgroup：
+
+```bash
+systemd-run --user --scope --collect bash -c 'sleep 20; systemctl --user restart hermes-gateway; sleep 12; ... > log'
+```
+
+或者干脆别在同一轮里自检——重启写在最后，下一轮再验证。
+
+---
+
+## E6 · 用「文件在不在」代替「进程是否加载了」
+
+**做了什么**：看到 mem0 报 `No module named 'mem0'`，第一反应是「装不上」。
+
+**实际**：网关 18:05:15 启动，`mem0ai` 18:21:19 才装进 site-packages。
+provider 在首次使用时把 ImportError 缓存进了 `_init_error`，之后一直返回同一句错误。
+**代码没问题，进程太老。**
+
+**下次**：报「模块找不到」时，先比两个时间：
+
+```bash
+ps -o lstart= -p <网关PID>
+stat -c '%y %n' $(python3 -c 'import mem0;print(mem0.__file__)')
+```
+
+模块比进程新 → 重启即可，不用改代码。
+
+---
+
+## E7 · 补丁不能整套搬，要按目标文件重定位
+
+**做了什么**：`git apply 0002-mem0-suite.patch` 直接失败（目标路径不存在）。
+
+**正确做法**（这次事后补做，已成功）：
+
+1. 按 catalog 的 pin 从 `api.github.com` 逐文件取插件源码（tarball 太大，7MB 会超时）；
+2. 把补丁路径映射成新目录 `plugins/memory/mem0/` 后 `patch -p1`：
+   `__init__.py` 11 个 hunk 过 9 个，`_backend.py` 5 个过 1 个；
+3. 读 `.rej`，按新代码结构手写剩下的部分（v1.3.0 的 `OSSBackend` 已经重构，
+   `_OSS_MEMORY_CACHE` / `custom_instructions` / telemetry 关闭**上游已经吸收**，
+   不需要再打）；
+4. `compileall` + 真实调用验证。
+
+**结论**：跨大版本搬补丁，先 `patch --dry-run` 看命中率，命中率低于 60% 就改成手写移植，
+别硬凑。
+
+---
+
+## E8 · 小疏忽
+
+- 问用户「要不要建 token」之前，没先查本机已有凭证（`~/.git-credentials` 里只有 gitee 的）。
+- 把 `~/.bashrc` 的 `hermes()` 包装追加在 PATH 设置之后，位置没问题但没验证新开 shell 是否生效。
+- 第一次 `ls -la ~/.hermes/` 用了 `head -30`，把 `mem0.json` 截掉了，直接导致 E3 的误判。
+
+---
+
+## 这次做对的地方（保留）
+
+1. 改任何东西之前先整体备份：`tar czf ~/hermes-restore-backup-<ts>.tar.gz config.yaml .env skills plugins cron memories`。
+2. 配置**合并**而不是覆盖：保 `_config_version`、保新版本新增键，只加定制项。
+3. 覆盖 `lightclawbot` / `weixinpay` 前先判断——那两个是现役 0.23.0 版本，覆盖会掉线，所以没动。
+4. 打补丁前 `git apply --check` + 打完后 `compileall`，外加 `apply_patches.sh` 幂等重跑测试。
+5. 新插件上线前先 `__import__` + 核对 `VALID_HOOKS` 白名单，避免网关启动即崩。

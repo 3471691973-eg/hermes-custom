@@ -1,7 +1,20 @@
 # hermes-custom
 
-导出时间：2026-11-26（宿主机已确认被入侵、含 ld.so.preload rootkit）
-导出对象：Hermes 0.21.5 上本人对助手做的定制，用于重装系统后快速复原。
+Hermes Agent 的**个人定制快照**，用于重装系统后复原。不是应用代码。
+
+| | |
+|---|---|
+| 仓库版本 | **2.0.0**（见 `VERSION`） |
+| 导出源版本 | Hermes **0.21.5** |
+| 已验证复原到 | Hermes **0.23.0**（2026-12-02） |
+| 导出时间 | 2026-11-26 |
+
+> **装的是 0.21.5** → 按本文档「复原步骤」走。
+> **装的是 0.23.x** → 先读 **`RESTORE-0.23.md`**。跨版本有 5 处硬差异
+> （作用域 / mem0 位置 / 网络 / 补丁目标 / 依赖时序），照老步骤做会白做。
+> **想知道上次复原踩了什么坑** → **`ERRORS.md`**。
+
+---
 
 ## 目录
 
@@ -10,43 +23,76 @@
 | `config/config.yaml` | 主配置（模型、网关、记忆、persona 等） |
 | `config/hermes-gateway.service` | 用户级 systemd 单元 |
 | `config/bashrc-hermes-wrapper.sh` | `hermes update` 后自动重打补丁的 shell 包装 |
-| `config/secrets.example.env` | 需要的环境变量名清单（只有键名，无值） |
-| `patches/` | 本机补丁：0001 clarify 清理、0002-mem0-suite，及 `apply_patches.sh`（幂等） |
-| `skills/` | 自建与改写过的技能（projects/、personal/、devops/、dev-god 等） |
-| `plugins/` | bio、funes、memtrack、lightclawbot、weixinpay（已剔除 prebuilds / __pycache__） |
-| `memories/MEMORY.md`、`USER.md` | 长期记忆与用户画像 |
-| `memories/changes.jsonl`、`memories/tools/` | 记忆变更流水与工具记忆 |
-| `cron/jobs.json` | 定时任务定义 |
-| `restore.sh` | 复原脚本 |
+| `config/secrets.example.env` | 需要的环境变量清单（只有键名，无值） |
+| `patches/` | 本机补丁：`0001` clarify 清理、`0002-mem0-suite`、`apply_patches.sh`（幂等） |
+| `patches/archive/` | 已被 0002 合并的旧补丁（0002–0005），0.21.5 专用 |
+| `skills/` | 48 个技能：自建 `projects/` `personal/` `devops/` `dev-god` `gpt-memory` 等 + 官方捆绑 |
+| `plugins/` | `bio` `funes` `memtrack` `lightclawbot` `weixinpay` |
+| `memories/` | `MEMORY.md` `USER.md` `changes.jsonl` `tools/`（记忆运维脚本） |
+| `cron/jobs.json` | 定时任务（dreaming 夜间整理） |
+| `restore.sh` | 复原脚本（自动识别 profile 作用域与 Hermes 版本） |
+| `RESTORE-0.23.md` | 跨版本复原指南 |
+| `ERRORS.md` | 复原过程复盘：8 个错误的根因与下次做法 |
 
-**不含**：`.env`（真实密钥）、会话数据库/日志、`memories/backup`（26M 滚动快照）、`skills/.hub`（50M 技能市场缓存，重装后会自动重建）、funes 的 14M 会话索引（由 funes 自己重建）。
+**不含**：`.env`（真实密钥）、会话数据库/日志、`memories/backup`（滚动快照）、
+`skills/.hub`（技能市场缓存）、mem0 向量库、本地 embedding 服务、`funes` 二进制。
 
-## 复原步骤（新机器）
+---
+
+## 复原步骤（0.21.5）
 
 ```bash
-# 1. 装好同一版本并确认能启动
-hermes --version            # 期望 0.21.5
-hermes gateway status
+# 0. 先确认作用域和版本
+hermes --version              # 期望 0.21.5
+hermes profile list           # 有没有 profile 目录要用
 
-# 2. 克隆本仓库到 ~/.hermes-custom，然后执行复原
+# 1. 备份
+TS=$(date +%Y%m%d%H%M%S)
+cd ~/.hermes && tar czf ~/hermes-backup-$TS.tar.gz config.yaml .env skills plugins cron memories
+
+# 2. 克隆并复原（restore.sh 自动判断落到全局还是 profile）
 git clone https://github.com/<you>/hermes-custom.git ~/.hermes-custom
 bash ~/.hermes-custom/restore.sh
 
-# 3. 用 secrets.example.env 的键名填好 ~/.hermes/.env（值从旧机器控制台/各平台重取）
-#    注意：DEEPSEEK_API_KEY、WEIXIN_TOKEN、LIGHTCLAW_API_KEY_* 等全部按新值重签
+# 3. 填 ~/.hermes/.env（键名见 config/secrets.example.env，值全部重签 —— 旧机凭证已泄露）
 
-# 4. 打补丁并重启网关
+# 4. 打补丁并重启
 ~/.hermes/patches/apply_patches.sh
 hermes gateway restart
 ```
 
-`restore.sh` 只做文件落位，不覆盖已存在的 `config.yaml`（会备份成 `.bak`），不触碰 `.env`。
+`restore.sh` 只做文件落位：不覆盖已存在的 `config.yaml`（备份成 `.bak`），不触碰 `.env`，
+不覆盖现役 `lightclawbot` / `weixinpay`，dreaming 任务落为暂停态。
 
-funes 的二进制（`~/.local/bin/funes`）不在包内，需另行安装，`~/.funes` 索引会由 funes 自行重建。
+---
 
 ## 安全提示
 
-- 本仓库的内容来自一台**已被 root 控制**的机器。攻击者拥有 root，理论上可以篡改任何文件。
-  复原前请：`git diff` 审视补丁内容、`grep -r` 抽查 skills/plugins 里新增的可执行代码、不要 `curl | bash` 任何脚本。
-- 仓库里不应出现真实密钥。已扫描：无 `sk-*` 真值、无私钥、无 token。若后续新增密钥，请加到 `.gitignore` 而不是提交。
-- 旧机器的所有凭证都已视为泄露，必须全部轮换后再生成本仓库里对应的配置。
+- 本仓库内容来自一台**已被 root 控制**的机器（攻击者拥有 root，理论上可篡改任何文件）。
+  复原前：`git diff` 看补丁、`grep -r` 抽查 `skills/` `plugins/` 里的可执行代码、
+  **不要 `curl | bash`** 任何脚本。
+- 仓库中不应出现真实密钥。已扫描：无 `sk-*` 真值、无私钥、无 token
+  （只有 `native-mcp.md` 里的占位符 `sk-xxx...xxxx`）。新增密钥请进 `.env` 并确保被 `.gitignore` 覆盖。
+- `memories/MEMORY.md` / `USER.md` 含个人与服务器信息（IP、开放端口、面板端口）。
+  **仓库必须保持私有**；若要开源，先脱敏或把这两个文件移出。
+- 旧机器的所有凭证都已视为泄露，必须全部轮换。
+
+---
+
+## 变更记录
+
+### 2.0.0 — 2026-12-02
+
+跨版本复原到 0.23.0 后的修订：
+
+- 新增 `RESTORE-0.23.md`：0.21.5 → 0.23.0 的 5 处硬差异与逐项验收清单
+- 新增 `ERRORS.md`：8 个错误的根因分析（作用域误判、mem0 误判、token 落盘、
+  延迟重启自检失效等）
+- 新增 `VERSION`
+- `restore.sh` 重写：自动识别 Hermes 版本与 profile 作用域；技能改为合并；
+  不再覆盖现役平台插件；dreaming 落为暂停
+- `0002-mem0-suite` 标注为 0.21.5 专用并移入 `archive/`，附 0.23.0 移植方案
+
+### 1.0.0 — 2026-11-26
+
+初版导出。
