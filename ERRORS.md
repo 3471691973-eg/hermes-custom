@@ -181,6 +181,48 @@ E9 凭自己给的说明断言 token 权限）。归成一条规则：
 
 ---
 
+## E10 · 漏了 profile 的 `platforms.lightclawbot.enabled: false`
+
+**现象**：还原后第二天，LightClaw 网页端发任何消息（含新开会话）都回
+`Sorry, I encountered an error (RuntimeStoreError)` / `not_found`；微信通道正常。
+`/new`、`/reset` 全无效——问题不在会话层。
+
+**根因**：profile 的 `config.yaml` 写着 `platforms.lightclawbot.enabled: true`。
+profile 的 `.env` 软链到主 Home，带 `LIGHTCLAW_API_KEY_*`，于是多路复用运行时
+给该 profile 又起了一个 lightclawbot adapter；而插件工厂是进程级单例
+（`plugins/lightclawbot/__init__.py::_get_or_create_adapter`），拿到的就是主 adapter
+同一个对象。同一实例被登记进 `_profile_adapters[<profile>]` 后挂在两处，
+入站消息在 `gateway/session_ingress_context.py::_binding` 撞上
+`sum(item is adapter for _, item in candidates) != 1` → `not_found`。
+**消息既不回复也不报错**，只在 `~/.hermes/logs/gateway.log` 留一条
+`ERROR gateway.platforms.base: [Lightclawbot] Error handling message: not_found`。
+
+**怎么定位的**（顺序可复用）：`gateway.log` 的 traceback 落到 `_binding:140` → 查 profile 的
+`platforms.lightclawbot.enabled` 为 true → 再翻插件源码，`src/profile_registry.py` 早就把这条
+写成了硬约束（注释里连 `_binding` 判重复的现象都描述了）。**插件自己写明的约束，复原时要照做。**
+
+**修法**（一行，可回滚；注册表在进程内，必须重启才生效）：
+
+```bash
+HERMES_HOME=/home/ubuntu/.hermes/profiles/<profile> \
+  hermes config set platforms.lightclawbot.enabled false
+hermes gateway restart
+```
+
+**下次**：`platforms.<plugin_platform>.enabled` 在 profile 作用域一律显式 `false`。
+插件平台的启用方式是"主 Home 起一个 adapter + `profile_routes` 路由到 profile"，
+不是"每个 profile 各起一个"。重启后 `grep "connected (profile:" ~/.hermes/logs/gateway.log`
+必须为空——出现就是又走错了。
+
+**同源告警**：`Profile 'default' and '<profile>' both configure weixin with the same credential`。
+内置平台有同凭证去重能拦住（该 profile 的 weixin 被 park），插件平台没有这层保护，
+所以只在 lightclawbot 上炸。已在 profile 里补 `platforms.weixin.enabled: false`。
+
+**方法论**（接 E9 那条规则）：这次的根因不是推测，是插件源码里一行的执行遗漏。
+教训不是"多猜"，而是**复原清单要覆盖"配置项的作用域"，而不只是"文件落位了没有"**。
+
+---
+
 ## 这次做对的地方（保留）
 
 1. 改任何东西之前先整体备份：`tar czf ~/hermes-restore-backup-<ts>.tar.gz config.yaml .env skills plugins cron memories`。

@@ -234,4 +234,6 @@ systemctl --user start hermes-gateway
 - [ ] `<profile>/memories/MEMORY.md` 条数一致
 - [ ] 会话内 `mem0_search` 有返回
 - [ ] `git -C ~/.hermes/hermes-agent diff --stat` 只有 `run_agent_cache.py`
+- [ ] `grep -n "lightclawbot" -A2 <profile>/config.yaml` → `enabled: false`（插件平台在 profile 里必须关，见 ERRORS E10）
+- [ ] `grep "connected (profile:" ~/.hermes/logs/gateway.log` → 无输出（出现即该 profile 起了自己的 adapter，消息会 `not_found`）
 - [ ] 网关 `active`，且启动时间晚于所有新装依赖

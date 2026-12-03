@@ -121,6 +121,20 @@ else
   ok "config.yaml 已落位（目标机原本没有）"
 fi
 
+# profile 作用域：插件平台（plugin.yaml 里 kind: platform）必须显式关掉。
+# profile 的 .env 软链到主 Home，平台凭证会让 Core 在该 profile 再起一个 adapter；
+# 而插件工厂是进程级单例，那个 "profile adapter" 就是主 adapter，登记两次后
+# _binding 判重复 → 入站消息一律 not_found（既不回复也不报错）。见 ERRORS E10。
+if [ -n "$PROFILE_DIR" ] && [ "$T" = "$PROFILE_DIR" ]; then
+  for y in "$T"/plugins/*/plugin.yaml; do
+    [ -f "$y" ] || continue
+    p=$(awk '/^name:/{print $2; exit}' "$y"); k=$(awk '/^kind:/{print $2; exit}' "$y")
+    [ -n "$p" ] && [ "$k" = "platform" ] || continue
+    HERMES_HOME="$T" hermes config set "platforms.$p.enabled" false >/dev/null 2>&1 \
+      && ok "profile：platforms.$p.enabled=false（插件平台不在 profile 起 adapter）"
+  done
+fi
+
 # ---------------------------------------------------------------- systemd
 if [ -f "$REPO/config/hermes-gateway.service" ]; then
   mkdir -p "$HOME/.config/systemd/user"
