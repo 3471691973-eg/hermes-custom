@@ -81,6 +81,14 @@ hermes gateway restart
 
 ## 变更记录
 
+### 2.1.0 — 2026-12-03
+
+- 新增技能 `skills/devops/postmortem-ledger`：每修好一个问题就往本仓库写一条复盘并递增版本
+  （含 `scripts/push_files.py`，`github.com` 不通时用 Git Data API 推）
+- `ERRORS.md` 新增 E10（改 profile 配置未重启导致 `RuntimeStoreError: not_found`）、
+  E11（两个 profile 抢同一套微信凭证）
+- `VERSION` 升到 2.1.0
+
 ### 2.0.0 — 2026-12-02
 
 跨版本复原到 0.23.0 后的修订：

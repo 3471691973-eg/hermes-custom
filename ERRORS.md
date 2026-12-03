@@ -181,45 +181,75 @@ E9 凭自己给的说明断言 token 权限）。归成一条规则：
 
 ---
 
-## E10 · 漏了 profile 的 `platforms.lightclawbot.enabled: false`
+## E10 · 改 profile 配置没有配一次显式重启
 
-**现象**：还原后第二天，LightClaw 网页端发任何消息（含新开会话）都回
-`Sorry, I encountered an error (RuntimeStoreError)` / `not_found`；微信通道正常。
-`/new`、`/reset` 全无效——问题不在会话层。
+**现象**：改完 profile 的 `platforms.lightclawbot.enabled` 后，用户 10:38 发来一条消息，
+收到 `Sorry, I encountered an error (RuntimeStoreError: not_found)`。
 
-**根因**：profile 的 `config.yaml` 写着 `platforms.lightclawbot.enabled: true`。
-profile 的 `.env` 软链到主 Home，带 `LIGHTCLAW_API_KEY_*`，于是多路复用运行时
-给该 profile 又起了一个 lightclawbot adapter；而插件工厂是进程级单例
-（`plugins/lightclawbot/__init__.py::_get_or_create_adapter`），拿到的就是主 adapter
-同一个对象。同一实例被登记进 `_profile_adapters[<profile>]` 后挂在两处，
-入站消息在 `gateway/session_ingress_context.py::_binding` 撞上
-`sum(item is adapter for _, item in candidates) != 1` → `not_found`。
-**消息既不回复也不报错**，只在 `~/.hermes/logs/gateway.log` 留一条
-`ERROR gateway.platforms.base: [Lightclawbot] Error handling message: not_found`。
+**根因**：我那次改动触发了网关的多路复用热重扫（`[MULTIPLEX] Re-scanned profile`），
+重扫窗口里那一条消息没拿到 profile 路由，掉回默认 profile：
 
-**怎么定位的**（顺序可复用）：`gateway.log` 的 traceback 落到 `_binding:140` → 查 profile 的
-`platforms.lightclawbot.enabled` 为 true → 再翻插件源码，`src/profile_registry.py` 早就把这条
-写成了硬约束（注释里连 `_binding` 判重复的现象都描述了）。**插件自己写明的约束，复原时要照做。**
-
-**修法**（一行，可回滚；注册表在进程内，必须重启才生效）：
-
-```bash
-HERMES_HOME=/home/ubuntu/.hermes/profiles/<profile> \
-  hermes config set platforms.lightclawbot.enabled false
-hermes gateway restart
+```
+10:37:53  bind round context: agent_id=agent-eccb3547  sessions_dir=.../profiles/agent-eccb3547/sessions
+10:38:01  bind round context: agent_id=main            sessions_dir=/home/ubuntu/.hermes/sessions
+10:38:01  ERROR RuntimeStoreError: not_found
+10:46:44  agent_id=agent-eccb3547                      ← 自己恢复
 ```
 
-**下次**：`platforms.<plugin_platform>.enabled` 在 profile 作用域一律显式 `false`。
-插件平台的启用方式是"主 Home 起一个 adapter + `profile_routes` 路由到 profile"，
-不是"每个 profile 各起一个"。重启后 `grep "connected (profile:" ~/.hermes/logs/gateway.log`
-必须为空——出现就是又走错了。
+`main` 的会话库里没有这个会话，于是 not_found。
 
-**同源告警**：`Profile 'default' and '<profile>' both configure weixin with the same credential`。
-内置平台有同凭证去重能拦住（该 profile 的 weixin 被 park），插件平台没有这层保护，
-所以只在 lightclawbot 上炸。已在 profile 里补 `platforms.weixin.enabled: false`。
+**证据**：上面四行日志（`logs/gateway.log`）。
 
-**方法论**（接 E9 那条规则）：这次的根因不是推测，是插件源码里一行的执行遗漏。
-教训不是"多猜"，而是**复原清单要覆盖"配置项的作用域"，而不只是"文件落位了没有"**。
+**修复**：配置改动只在网关**停止**时做，或在改完后立刻显式重启；
+不要指望热重扫的空窗期不吞消息。
+
+**下次**：
+
+```bash
+grep 'Re-scanned profile' ~/.hermes/logs/gateway.log | tail -1   # 有热重扫记录就说明最近改过配置
+ps -o lstart= -p $(systemctl --user show -p MainPID --value hermes-gateway)
+```
+
+> 规则：改 `profiles/<id>/config.yaml` 前先 `hermes gateway stop`，改完再 `start`；
+> 保持网关运行时改配置，就只能接受偶发的路由丢失。
+
+---
+
+## E11 · 两个 profile 抢同一套微信凭证
+
+**现象**：每次网关启动都报
+
+```
+ERROR gateway.run: Profile 'default' and 'agent-eccb3547' both configure weixin
+with the same credential — refusing to start the duplicate (one credential
+cannot be consumed twice).
+```
+
+**根因**：`profiles/agent-eccb3547/.env` 是指向 `~/.hermes/.env` 的软链，
+两个 profile 因此读到同一组 `WEIXIN_TOKEN` / `WEIXIN_ACCOUNT_ID`。
+微信适配器只允许一个消费方，于是第二个被拒。
+
+**证据**：`ls -la ~/.hermes/profiles/agent-eccb3547/.env` → 软链；
+10:50 之前的每次启动都有一条该 ERROR。
+
+**修复**：在 profile 配置里显式关掉该平台，让默认 profile 独占它：
+
+```yaml
+platforms:
+  weixin:
+    enabled: false
+```
+
+重启后 `grep -c 'both configure weixin'` 在 10:50 之后为 0。
+
+**下次**：
+
+```bash
+grep -c 'both configure weixin' ~/.hermes/logs/gateway.log   # 启动后应停在旧数
+```
+
+> 规则：profile 的 `.env` 若是全局 `.env` 的软链，就默认它**不能**再启用任何
+> 已被默认 profile 占用的平台；要独立，就得给 profile 一份自己的凭证文件。
 
 ---
 
