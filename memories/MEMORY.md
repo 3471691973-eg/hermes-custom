@@ -31,3 +31,5 @@
 环境｜宝塔 nginx 静态资源默认 expires 30d，改 dist 里的 js 后浏览器仍跑旧缓存（曾导致改动“不生效”）；解法：vhost 里给单文件加 location + no-store，html 引用加 ?v=；vhost 目录需 sudo bash -c 才能 glob
 §
 环境｜本机对外可连端口：22/80/37489(宝塔面板)/6001/7725/5277/8003；8003=Django 后端直连公网（风险，可关）；443/888/8888 ufw 放行但云安全组未开
+§
+项目｜ggb_soccer（Gitee 同名 fe/be）：本机 :6865 部署，脚手架 ~/projects/deploy-6865，11-27 提交 fe f5e4632/be a486343
