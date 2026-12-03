@@ -29,6 +29,7 @@ Hermes Agent 的**个人定制快照**，用于重装系统后复原。不是应
 | `skills/` | 48 个技能：自建 `projects/` `personal/` `devops/` `dev-god` `gpt-memory` 等 + 官方捆绑 |
 | `plugins/` | `bio` `funes` `memtrack` `lightclawbot` `weixinpay` |
 | `memories/` | `MEMORY.md` `USER.md` `changes.jsonl` `tools/`（记忆运维脚本） |
+| `memory/` | 记忆工具链：`biolib.py` `bioctl.py` `sensitive.py` `queue_ops.py` `build_summary.py` `dream_input.py` `memory_sync.py` + `SUMMARY.md` `mode.json`（由 dreaming 自动同步） |
 | `cron/jobs.json` | 定时任务（dreaming 夜间整理） |
 | `restore.sh` | 复原脚本（自动识别 profile 作用域与 Hermes 版本） |
 | `RESTORE-0.23.md` | 跨版本复原指南 |
@@ -80,6 +81,15 @@ hermes gateway restart
 ---
 
 ## 变更记录
+
+### 2.2.0 — 2026-12-03
+
+- **记忆层纳入仓库**：新增 `memory/memory_sync.py`，把 `memories/MEMORY.md`、`memories/USER.md`、
+  `memory/SUMMARY.md`、`memory/mode.json` 和 7 个记忆脚本同步进本仓库
+- `dream_input.py --commit` 收尾时自动调用同步，因此**记忆随 dreaming 一起更新**；
+  同步按 git blob sha 逐个比对，**无变化不发 commit**
+- 凭据放 `~/.hermes/.memory-sync.env`（0600，fine-grained token，仅本仓库 Contents 读写）
+- 为什么重要：上一台机器重装后 `memory/` 那套脚本不在仓库里，只能凭技能文档重写一遍
 
 ### 2.1.0 — 2026-12-03
 
