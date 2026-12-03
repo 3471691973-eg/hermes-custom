@@ -43,11 +43,16 @@ SUMMARY = MEMORY_DIR / "SUMMARY.md"
 
 sys.path.insert(0, str(MEMORY_DIR))
 import biolib  # noqa: E402
+import memread  # noqa: E402
 
 
 def collect() -> tuple[list[dict], str]:
     if not QDRANT.exists():
         return [], "mem0 库尚未建立"
+    # 首选只读 sqlite：不依赖 qdrant_client（cron 里没有）、不抢写锁
+    items, warn = memread.read_entries(QDRANT)
+    if items:
+        return items, ""
     try:
         from qdrant_client import QdrantClient
 
@@ -57,9 +62,9 @@ def collect() -> tuple[list[dict], str]:
         finally:
             client.close()
     except ModuleNotFoundError:
-        return [], "缺 qdrant_client（须用 hermes 运行时 python 跑本脚本）"
+        return [], f"{warn}，且缺 qdrant_client" if warn else "缺 qdrant_client（须用 hermes 运行时 python 跑本脚本）"
     except Exception as exc:
-        return [], f"库被网关占用或不可读（{type(exc).__name__}）"
+        return [], f"{warn}，qdrant 客户端也读不到（{type(exc).__name__}）" if warn else f"库被网关占用或不可读（{type(exc).__name__}）"
 
     items = []
     for point in points:

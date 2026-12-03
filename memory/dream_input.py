@@ -39,6 +39,7 @@ DB = HERMES_HOME / "state.db"
 
 sys.path.insert(0, str(MEMORY_DIR))
 import biolib  # noqa: E402
+import memread  # noqa: E402
 
 MAX_MESSAGES = 400
 MAX_CHARS = 60000
@@ -99,6 +100,10 @@ def _memories() -> tuple[list[dict], str]:
     path = HERMES_HOME / "mem0_qdrant"
     if not path.exists():
         return [], "（mem0 库尚未建立）"
+    # 首选只读 sqlite：cron 里没有 qdrant_client，也不该抢网关的写锁
+    items, warn = memread.read_entries(path)
+    if items:
+        return items, ""
     try:
         from qdrant_client import QdrantClient
 
@@ -108,7 +113,7 @@ def _memories() -> tuple[list[dict], str]:
         finally:
             client.close()
     except Exception as exc:
-        return [], f"（库被网关占用或不可读：{type(exc).__name__}；本晚跳过条目审阅）"
+        return [], (f"{warn}；本晚跳过条目审阅" if warn else f"（库被网关占用或不可读：{type(exc).__name__}；本晚跳过条目审阅）")
     items = []
     for point in points:
         payload = point.payload or {}
