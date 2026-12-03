@@ -158,6 +158,29 @@ stat -c '%y %n' $(python3 -c 'import mem0;print(mem0.__file__)')
 
 ---
 
+## E9 · 又一个「用假设代替验证」：臆断 token 权限
+
+**做了什么**：用户在第一条消息里给了 PAT。我在**指导他建 token 时**写的是「权限只勾
+Contents: Read-only」，于是后来就按「这个 token 只能是只读」来推断，
+甚至对用户说「你给的是 Read-only」。
+
+**实际**：`GET /repos/{owner}/{repo}` 返回 `permissions: {admin: true, push: true, ...}`。
+用户建的是读写 token，他当场纠正了我。
+
+**这已经是第三次同一类错误**（E3 凭目录为空断言能力不存在、E6 凭报错断言装不上、
+E9 凭自己给的说明断言 token 权限）。归成一条规则：
+
+> **任何关于外部系统状态的断言，先取一次证据再说。**
+> 权限 → `GET /repos/...` 看 `permissions`；
+> 能力 → 三个作用域都 `find` 一遍；
+> 进程 → 比 PID 启动时间与依赖安装时间。
+> 「我以为」不是证据，自己写过的说明也不是证据。
+
+**另外**：不要因为自己给过一条建议，就把那条建议当成对现状的描述。
+建议是「应该怎样」，现状要重新测。
+
+---
+
 ## 这次做对的地方（保留）
 
 1. 改任何东西之前先整体备份：`tar czf ~/hermes-restore-backup-<ts>.tar.gz config.yaml .env skills plugins cron memories`。
