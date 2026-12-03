@@ -76,13 +76,47 @@ hermes gateway restart
   **不要 `curl | bash`** 任何脚本。
 - 仓库中不应出现真实密钥。已扫描：无 `sk-*` 真值、无私钥、无 token
   （只有 `native-mcp.md` 里的占位符 `sk-xxx...xxxx`）。新增密钥请进 `.env` 并确保被 `.gitignore` 覆盖。
-- `memories/MEMORY.md` / `USER.md` 含个人与服务器信息（IP、开放端口、面板端口）。
-  **仓库必须保持私有**；若要开源，先脱敏或把这两个文件移出。
 - 旧机器的所有凭证都已视为泄露，必须全部轮换。
+
+### 仓库内的敏感内容（**本仓库必须保持私有**）
+
+| 位置 | 内容 | 为什么留着 |
+|---|---|---|
+| `memories/USER.md` | 服务器 IP `124.221.94.207`、内网端口、学校/专业/班级、健康与旅行偏好 | 这是 bio 原文，脱敏后复原会得到一份错的画像 |
+| `memories/MEMORY.md` | 对外可连端口清单（含宝塔 37489、Django 8003 直连公网）、部署路径 | 环境笔记，复原后要靠它避免重复踩坑 |
+| `memory/SUMMARY.md` | 上述两者的只读视图（由 dreaming 生成） | 视图，内容同源 |
+
+**规则**：要开源/分享，先跑下面这条把上面三处替换成占位符，再改仓库可见性：
+
+```bash
+sed -i -E 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<IP>/g' memories/USER.md memories/MEMORY.md memory/SUMMARY.md
+```
+
+注意：这个替换**只该在公开前做**。公开版和私有版的记忆文件不能混用，
+否则下次复原会把 `<IP>` 写进 bio。
+
+### 构建产物不入库
+
+`plugins/*/dist/*.mjs`（如 weixinpay 的 1.34MB 打包文件）已被 `.gitignore` 排除——
+它们由 `plugins/weixinpay/package.json` 的构建脚本生成。`lightclawbot` / `weixinpay`
+两个平台插件在仓库里是**参考副本**，`restore.sh` 刻意跳过它们（版本对不上会掉线），
+目标机缺这两个插件时应从上游安装，而不是从这里复制。
+
 
 ---
 
 ## 变更记录
+
+### 2.3.1 — 2026-12-03
+
+审计 P2 三条收口：
+
+- **构建产物不再入库**：`plugins/*/dist/*.mjs` 进 `.gitignore`，删除 weixinpay 的 1.34MB 打包文件
+  （仓库 8.8M → 7.7M，plugins 2.1M → 896K）；它由 `package.json` 构建生成
+- **5 个技能 description 收敛到 ≤60 字符**（dev-god / office 三件套 / llm-council），
+  原长描述以注释形式移入正文，46 个技能现在 0 个违规
+- README 增加「仓库内的敏感内容」清单：明确 `USER.md` / `MEMORY.md` / `SUMMARY.md`
+  含 IP、端口、学校与健康偏好，并给出一条只在公开前执行的脱敏命令
 
 ### 2.3.0 — 2026-12-03
 

@@ -18,3 +18,8 @@ memories/backup/
 *.db-shm
 logs/
 *.log
+
+# build artifacts — regenerated from source (see plugins/weixinpay/package.json)
+plugins/*/dist/*.mjs
+plugins/*/dist/*.mjs.map
+plugins/*/prebuilds/
