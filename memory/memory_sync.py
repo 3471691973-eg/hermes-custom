@@ -65,7 +65,7 @@ SOURCES: list[tuple[Path, str]] = [
     (HOME / "memory" / "mode.json", "memory/mode.json"),
 ]
 for _name in ("biolib.py", "bioctl.py", "sensitive.py", "queue_ops.py",
-              "build_summary.py", "dream_input.py", "memory_sync.py"):
+              "build_summary.py", "dream_input.py", "memory_sync.py", "memread.py"):
     SOURCES.append((MEM / _name, f"memory/{_name}"))
 
 
