@@ -107,6 +107,13 @@ sed -i -E 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<IP>/g' memories/USER.md memories/M
 
 ## 变更记录
 
+### 2.3.2 — 2026-12-03
+
+- `ERRORS.md` 新增 **E12**：多路复用下 profile 不能自己持有平台——`platforms.<x>.enabled: true`
+  会被 reconciler 改回 false，cron 投递只能 `local`。实测 `deliver=local` 后
+  `last_status = ok`、无投递错误
+- 本机 dreaming 已改为 `deliver: local`，报告落在 `cron/output/<job_id>/`
+
 ### 2.3.1 — 2026-12-03
 
 审计 P2 三条收口：

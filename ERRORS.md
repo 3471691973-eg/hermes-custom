@@ -253,6 +253,39 @@ grep -c 'both configure weixin' ~/.hermes/logs/gateway.log   # 启动后应停�
 
 ---
 
+## E12 · 多路复用下 profile 不能自己持有平台，cron 只能投 local
+
+**现象**：把 profile 的 `platforms.lightclawbot.enabled` 改成 `true` 后，dreaming 投递一次成功；
+过一阵再查，配置里又变回 `false`，投递继续报
+
+```
+platform 'weixin' not configured/enabled; platform 'lightclawbot' not configured/enabled
+```
+
+**根因**：profile 由默认 profile 的网关托管（multiplex）。profile 一开平台，就等于第二个进程
+要用同一套凭证，多路复用 reconciler 会把开关**改回 false** 来消除冲突——我 11:1x 写进去的
+`true` 在下次 reconcile 时被覆盖了。
+
+**证据**：`grep -A4 '^platforms:' <profile>/config.yaml` 恒为两个 `false`；
+`grep 'Re-scanned profile' logs/gateway.log` 能看到 reconcile 记录。
+
+**修复**：`deliver: "local"`。dreaming 照常跑，报告写到
+`<profile>/cron/output/<job_id>/`，不再尝试推消息。实测 `last_status = ok`、
+`last_delivery_error = None`。
+
+**下次**：
+
+```bash
+python3 -c "import json;print(json.load(open('<profile>/cron/jobs.json'))['jobs'][0]['deliver'])"
+# 期望 local；若看到平台名，它一定会 delivery_failed
+```
+
+> 规则：profile 作用域里**不要**给 `platforms.<x>.enabled` 写 true——
+> reconciler 会改回去。要让 profile 主动发消息，得给该 profile 独立的平台凭证，
+> 而不是复用它已经在用的那套。
+
+---
+
 ## 这次做对的地方（保留）
 
 1. 改任何东西之前先整体备份：`tar czf ~/hermes-restore-backup-<ts>.tar.gz config.yaml .env skills plugins cron memories`。
