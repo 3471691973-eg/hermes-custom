@@ -95,9 +95,21 @@ def _new_messages(since: float) -> list[dict]:
     return [{"session_id": r[0], "role": r[1], "content": r[2], "timestamp": r[3]} for r in rows]
 
 
+def _qdrant_path() -> Path:
+    """mem0.json 里配置的真实库路径（cron 的 HERMES_HOME 是 profile 目录，直拼会找不到库）。"""
+    try:
+        cfg = json.loads((HERMES_HOME / "mem0.json").read_text(encoding="utf-8"))
+        p = (cfg.get("oss") or {}).get("vector_store", {}).get("config", {}).get("path")
+        if p and Path(p).exists():
+            return Path(p)
+    except Exception:
+        pass
+    return HERMES_HOME / "mem0_qdrant"
+
+
 def _memories() -> tuple[list[dict], str]:
     """读 mem0 库；拿不到锁就明确报错，不编造 id。"""
-    path = HERMES_HOME / "mem0_qdrant"
+    path = _qdrant_path()
     if not path.exists():
         return [], "（mem0 库尚未建立）"
     # 首选只读 sqlite：cron 里没有 qdrant_client，也不该抢网关的写锁

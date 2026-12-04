@@ -1,6 +1,6 @@
 环境｜4核/3.6GB/40GB，Ubuntu 24.04，sudo 免密；Hermes 0.21.5，网关=用户级 systemd（hermes-gateway.service）；历史记录 4vCPU/4GB/300GB月流量、到期 2027-10-20（待核实）
 §
-环境｜browser-vnc 已 stop+disable 省内存；需浏览器时 sudo systemctl start browser-vnc-xvnc browser-vnc-session browser-vnc-openbox browser-vnc-websockify browser-vnc-chromium，用完 stop；web_search/web_extract 不受影响
+环境｜browser-vnc 全停+禁（含 healthcheck.timer，否则30s自动修复拉起）；启用：start xvnc/session/openbox/websockify/chromium 并 enable --now 该 timer；web_search 不受影响
 §
 环境｜SQLite 3.45.1 命中 WAL-reset bug，state.db 实际 journal_mode=DELETE（与 config 的 wal 不一致），已记录暂不处理
 §
