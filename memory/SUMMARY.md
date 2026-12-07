@@ -1,6 +1,6 @@
 # 记忆视图
 
-生成时间：2026-12-07 03:30:48 · 模式：`normal`
+生成时间：2026-12-08 03:31:18 · 模式：`normal`
 
 ## bio（19 条 / 1,357·1,375 字符）
 
@@ -24,7 +24,7 @@
 18. 旅行：偏好自然风景、节奏不赶；避开山路与高速驾驶；不喜欢人造小吃街
 19. 健康：具体状况不长期保存，需要时先问最新情况
 
-## saved memories（16 条）
+## saved memories（17 条）
 
 - `7823ba96` One of the user's two interview reports covers a hospital clinical laboratory (医院检验科), interviewing three people — a supervising technician (主管技师), a technician (技师), and an immunology group technician (免疫组技师) — focusing on quality control, staffing quotas (编制), and the promotion ceiling for professional titles
 - `985bf6fe` One of the user's two interview reports covers a third-party laboratory (第三方实验室), interviewing three people — a team leader (组长), a molecular group member (分子组), and a pre-analytical position (前处理岗) — with two extra questions on cold chain and error grading, focusing on capacity metrics, lateral job transfers, and the necessity of upgrading from associate to bachelor's degree (专升本)
@@ -42,5 +42,6 @@
 - `b242a991` 用户要求助手编写自更正、自更新的 skill，并让系统自行更新、解决遇到的问题，只关注最终结果而不关心过程。
 - `b2419301` 用户要求私有化完整实现 ChatGPT 式记忆（摘要每轮注入 + 独立条目库 + 夜间整理），不要前端页面；2026-12-04 起旧的 MEMORY.md/USER.md 整块式记忆被该体系取代，记忆以 gpt-memory 三层结构为准。
 - `48537e93` 用户订阅每日微信简报（2026-12-04 起）：每天 09:00 全球新闻快报 5 条、09:30 GitHub 今日热门项目 5 个。
+- `a063fe12` 用户订阅的每日微信简报（09:00 新闻快报、09:30 GitHub 热门）自 2026-12-06 起连续两天投递失败：iLink 客服会话窗口失效（session not ready，须用户先给 bot 发一条消息才恢复），稿件照常生成在 cache/scratch/ 下；2026-12-02 也出现过同类失败。
 
 > 删条目：对话里说「删 <8位id>」；改内存策略见 `bioctl.py mode`。
