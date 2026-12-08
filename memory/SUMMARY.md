@@ -1,6 +1,6 @@
 # 记忆视图
 
-生成时间：2026-12-08 03:31:18 · 模式：`normal`
+生成时间：2026-12-09 03:31:08 · 模式：`normal`
 
 ## bio（19 条 / 1,357·1,375 字符）
 
@@ -24,24 +24,23 @@
 18. 旅行：偏好自然风景、节奏不赶；避开山路与高速驾驶；不喜欢人造小吃街
 19. 健康：具体状况不长期保存，需要时先问最新情况
 
-## saved memories（17 条）
+## saved memories（16 条）
 
 - `7823ba96` One of the user's two interview reports covers a hospital clinical laboratory (医院检验科), interviewing three people — a supervising technician (主管技师), a technician (技师), and an immunology group technician (免疫组技师) — focusing on quality control, staffing quotas (编制), and the promotion ceiling for professional titles
 - `985bf6fe` One of the user's two interview reports covers a third-party laboratory (第三方实验室), interviewing three people — a team leader (组长), a molecular group member (分子组), and a pre-analytical position (前处理岗) — with two extra questions on cold chain and error grading, focusing on capacity metrics, lateral job transfers, and the necessity of upgrading from associate to bachelor's degree (专升本)
 - `15617bdc` PPT 审美偏好（2026-12 确认）：认可 Hearth 式「暖色编辑风」——米色底 #FBF4EC、宋体大标题、全页仅一处陶土色强调、右侧满版真实照片、大量留白；此前深色发布会风、高饱和块面、小字多信息版都被否为「丑」，该版是多轮改稿后首个被认可的。给提示词最有效的是参考物 + 禁用清单 + 每页字数上限，纯形容词（高级感/精美）无效。
-- `ca46c363` The user's internship practice report PDF is stored at /home/ubuntu/生涯访谈报告/吕淑琦-实习实践报告（企业参访·医院检验科）.pdf
-- `08dc9d75` The user's two interview report PDFs are stored in ~/生涯访谈报告/ as 吕淑琦-生涯人物访谈报告（医院检验科检验技师）.pdf and 吕淑琦-生涯人物访谈报告（第三方医学检验机构检验技术人员）.pdf
 - `2c4bc93c` User needed a third PDF: an internship/practice report (实习实践报告) covering how they plan to explore their target occupation through enterprise visits (企业参访), social practice (社会实践), and work internships (工作实习), following the outline: 单位情况简介, 岗位简介, 工作主要内容, 工作具体安排, 反思与建议, 收获与体会, with 1-5 practice records allowed
 - `45b4283f` User needed to create two PDF career figure interview reports (生涯人物访谈报告) for two target occupations, following the assignment guidelines: interview 2-3 experienced people working 3+ years in the field, 30-60 minutes each, via face-to-face (preferred), phone, email, or social media, with a prepared interview outline and a thank-you/feedback step
 - `f6727f6c` User's career development presentation PPT files are stored in ~/生涯规划-优化版/: 吕淑琦-生涯发展展示（优化版）.pptx (25 pages, full version) and 吕淑琦-职业规划（3分钟比赛版）.pptx (9 pages), each with a preview PDF, all finalized on November 29 at 19:27
 - `512287d5` 用户决定停用云桌面功能以节约运行内存，并计划在需要时再重新启用。
 - `46254513` 用户的 Hermes 定制快照与记忆文件（USER.md、MEMORY.md、SUMMARY.md、memory 脚本）放在私有仓库 github.com/3471691973-eg/hermes-custom，用于系统重装后复原；用户要求把每次重大错误总结进该仓库并升版本，dream 更新后同步推送（无变化不提交）。
+- `08dc9d75` 用户的三份生涯材料 PDF 都放在 ~/生涯访谈报告/：吕淑琦-生涯人物访谈报告（医院检验科检验技师）.pdf、吕淑琦-生涯人物访谈报告（第三方医学检验机构检验技术人员）.pdf、吕淑琦-实习实践报告（企业参访·医院检验科）.pdf。
 - `185e1217` 用户的三份生涯材料 PDF（访谈报告×2、实习实践报告）仍含待替换占位项：封面学号、被访者姓名与单位、收入数据、访谈/参访日期（2026-12-03 生成）。
 - `d1577241` 用户的乡村振兴主题演讲 PPT 最终认可版是 Hearth 暖色编辑风（米色底 + 宋体大标题 + 单处陶土色强调），文件在 /home/ubuntu/乡村振兴-主题演讲/乡村振兴-Hearth.pptx 及同名 PDF。
 - `e0c2a527` 用户的前端仓库是 github.com/zzx749/zyr-zzx（React19+Vite，站点名「绿行 GreenRide」，纯前端演示无 /api），后端仓库是 github.com/3471691973-eg/zz（私有）；站点跑在 8845 端口，2026-12-04 用户开好端口并授权其余配置由助手处理；因 22 端口已关闭，采用零入站拉取式部署（服务器每 5 分钟轮询构建 + 原子切换 + 回滚）；2026-12-04 上线时后端 zz 尚未接入，/api 返 502。
 - `b242a991` 用户要求助手编写自更正、自更新的 skill，并让系统自行更新、解决遇到的问题，只关注最终结果而不关心过程。
 - `b2419301` 用户要求私有化完整实现 ChatGPT 式记忆（摘要每轮注入 + 独立条目库 + 夜间整理），不要前端页面；2026-12-04 起旧的 MEMORY.md/USER.md 整块式记忆被该体系取代，记忆以 gpt-memory 三层结构为准。
 - `48537e93` 用户订阅每日微信简报（2026-12-04 起）：每天 09:00 全球新闻快报 5 条、09:30 GitHub 今日热门项目 5 个。
-- `a063fe12` 用户订阅的每日微信简报（09:00 新闻快报、09:30 GitHub 热门）自 2026-12-06 起连续两天投递失败：iLink 客服会话窗口失效（session not ready，须用户先给 bot 发一条消息才恢复），稿件照常生成在 cache/scratch/ 下；2026-12-02 也出现过同类失败。
+- `a063fe12` 用户订阅的每日微信简报（09:00 新闻快报、09:30 GitHub 热门）自 2026-12-06 起连续两天投递失败（2026-12-07 两班均报 session not ready）：iLink 客服会话窗口失效，须用户先给 bot 发一条消息或重新配对才恢复；稿件照常生成在 cache/scratch/ 下。2026-12-02 也出现过同类失败。
 
 > 删条目：对话里说「删 <8位id>」；改内存策略见 `bioctl.py mode`。
