@@ -24,16 +24,35 @@ from pathlib import Path
 
 HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
 MEMORY_DIR = HERMES_HOME / "memory"
-QDRANT = HERMES_HOME / "mem0_qdrant"
+
+
+def _qdrant_path() -> Path:
+    """mem0.json 里配置的真实库路径（profile 与全局可能不同），读不到再退回默认。"""
+    try:
+        cfg = json.loads((HERMES_HOME / "mem0.json").read_text(encoding="utf-8"))
+        p = (cfg.get("oss") or {}).get("vector_store", {}).get("config", {}).get("path")
+        if p and Path(p).exists():
+            return Path(p)
+    except Exception:
+        pass
+    return HERMES_HOME / "mem0_qdrant"
+
+
+QDRANT = _qdrant_path()
 SUMMARY = MEMORY_DIR / "SUMMARY.md"
 
 sys.path.insert(0, str(MEMORY_DIR))
 import biolib  # noqa: E402
+import memread  # noqa: E402
 
 
 def collect() -> tuple[list[dict], str]:
     if not QDRANT.exists():
         return [], "mem0 库尚未建立"
+    # 首选只读 sqlite：不依赖 qdrant_client（cron 里没有）、不抢写锁
+    items, warn = memread.read_entries(QDRANT)
+    if items:
+        return items, ""
     try:
         from qdrant_client import QdrantClient
 
@@ -42,8 +61,10 @@ def collect() -> tuple[list[dict], str]:
             points, _ = client.scroll(collection_name="mem0", limit=1000, with_payload=True)
         finally:
             client.close()
+    except ModuleNotFoundError:
+        return [], f"{warn}，且缺 qdrant_client" if warn else "缺 qdrant_client（须用 hermes 运行时 python 跑本脚本）"
     except Exception as exc:
-        return [], f"库被网关占用或不可读（{type(exc).__name__}）"
+        return [], f"{warn}，qdrant 客户端也读不到（{type(exc).__name__}）" if warn else f"库被网关占用或不可读（{type(exc).__name__}）"
 
     items = []
     for point in points:
